@@ -1,0 +1,75 @@
+package sumdu.edu.ua.core.service;
+
+import java.time.Clock;
+import java.time.Duration;
+import sumdu.edu.ua.core.domain.Comment;
+import sumdu.edu.ua.core.domain.Page;
+import sumdu.edu.ua.core.domain.PageRequest;
+import sumdu.edu.ua.core.exception.ConflictException;
+import sumdu.edu.ua.core.exception.NotFoundException;
+import sumdu.edu.ua.core.exception.ValidationException;
+import sumdu.edu.ua.core.port.CatalogRepositoryPort;
+import sumdu.edu.ua.core.port.CommentRepositoryPort;
+
+/**
+ * Бізнес-правила для відгуків:
+ * валідація полів і видалення відгуку лише протягом 24 годин після створення.
+ */
+public class CommentService {
+  public static final int MAX_AUTHOR = 64;
+  public static final int MAX_TEXT = 1000;
+  public static final Duration DELETE_WINDOW = Duration.ofHours(24);
+
+  private final CommentRepositoryPort comments;
+  private final CatalogRepositoryPort books;
+  private final Clock clock;
+
+  public CommentService(CommentRepositoryPort comments, CatalogRepositoryPort books) {
+    this(comments, books, Clock.systemUTC());
+  }
+
+  /** Clock передається ззовні, щоб правило 24 годин можна було перевірити в тестах. */
+  public CommentService(CommentRepositoryPort comments, CatalogRepositoryPort books, Clock clock) {
+    this.comments = comments;
+    this.books = books;
+    this.clock = clock;
+  }
+
+  public Comment add(long bookId, String author, String text) {
+    requireBook(bookId);
+    String a = BookService.requireText(author, "author", MAX_AUTHOR);
+    String t = BookService.requireText(text, "text", MAX_TEXT);
+    return comments.add(bookId, a, t);
+  }
+
+  public Page<Comment> list(long bookId, int page, int size) {
+    requireBook(bookId);
+    if (page < 0 || size < 1 || size > BookService.MAX_PAGE_SIZE) {
+      throw new ValidationException("invalid page or size");
+    }
+    return comments.list(bookId, null, null, new PageRequest(page, size));
+  }
+
+  /**
+   * Видаляє відгук. Дата створення береться з бази, а не від клієнта,
+   * тому правило неможливо обійти підробленим запитом.
+   */
+  public Comment delete(long bookId, long commentId) {
+    Comment comment = comments.findById(bookId, commentId)
+        .orElseThrow(() -> new NotFoundException(
+            "Comment " + commentId + " for book " + bookId + " not found"));
+
+    Duration age = Duration.between(comment.getCreatedAt(), clock.instant());
+    if (age.compareTo(DELETE_WINDOW) > 0) {
+      throw new ConflictException("Comment is older than 24 hours and cannot be deleted");
+    }
+    comments.delete(bookId, commentId);
+    return comment;
+  }
+
+  private void requireBook(long bookId) {
+    if (books.findById(bookId).isEmpty()) {
+      throw new NotFoundException("Book " + bookId + " not found");
+    }
+  }
+}
