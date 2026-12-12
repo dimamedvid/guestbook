@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Каталог книг (Javalin)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    li { margin: .35rem 0; }
+    .muted { color: #666; font-size: .9em; }
+    .error { color: #b00020; }
+    nav { display: flex; gap: 1rem; align-items: center; }
+    a { cursor: pointer; }
+  </style>
+</head>
+<body>
+<!-- Сторінка – лише клієнт REST API: дані приходять у JSON через fetch() -->
+<section id="catalog">
+  <h1>Каталог книг</h1>
+  <form id="search">
+    <input name="q" placeholder="Назва або автор">
+    <select name="sort">
+      <option value="title">Назва (А–Я)</option>
+      <option value="-title">Назва (Я–А)</option>
+      <option value="author">Автор (А–Я)</option>
+      <option value="pubYear">Рік (старі спочатку)</option>
+      <option value="-pubYear">Рік (нові спочатку)</option>
+    </select>
+    <select name="size"><option>5</option><option selected>10</option><option>20</option></select>
+    <button>Шукати</button>
+  </form>
+  <p class="muted" id="total"></p>
+  <ul id="book-list"></ul>
+  <nav>
+    <button id="prev">← Попередня</button>
+    <span id="pageinfo"></span>
+    <button id="next">Наступна →</button>
+  </nav>
+</section>
+
+<section id="details" hidden>
+  <p><a id="back">← До каталогу</a></p>
+  <h1 id="b-title"></h1>
+  <p><i id="b-author"></i>, <span id="b-year"></span></p>
+  <h3>Відгуки</h3>
+  <ul id="comment-list"></ul>
+  <p class="muted">Відгук можна видалити лише протягом 24 годин після створення.</p>
+  <h3>Додати відгук</h3>
+  <form id="add">
+    <input name="author" placeholder="Ваше ім'я" required maxlength="64">
+    <input name="text" placeholder="Ваш відгук" required maxlength="1000" style="flex:1">
+    <button>Додати</button>
+  </form>
+  <p class="error" id="error"></p>
+</section>
+
+<script>
+const state = { page: 0, totalPages: 0, bookId: null };
+const $ = id => document.getElementById(id);
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  if (r.status === 204) return null;
+  const data = await r.json();
+  if (!r.ok) throw new Error(`${data.status} ${data.error}: ${data.message}`);
+  return data;
+}
+
+async function loadBooks() {
+  const f = new FormData($('search'));
+  const params = new URLSearchParams({ q: f.get('q'), sort: f.get('sort'), size: f.get('size'), page: state.page });
+  const data = await api('/api/books?' + params);
+  state.totalPages = data.totalPages;
+  $('total').textContent = 'Знайдено: ' + data.total;
+  $('pageinfo').textContent = data.totalPages ? `Сторінка ${data.page + 1} з ${data.totalPages}` : '';
+  $('prev').disabled = !data.hasPrevious;
+  $('next').disabled = !data.hasNext;
+  const list = $('book-list');
+  list.innerHTML = '';
+  if (!data.items.length) list.innerHTML = '<li>Нічого не знайдено.</li>';
+  for (const book of data.items) {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.textContent = book.title;
+    a.onclick = () => openBook(book.id);
+    li.append(a, ` – ${book.author} (${book.pubYear})`);
+    list.appendChild(li);
+  }
+}
+
+async function openBook(id) {
+  state.bookId = id;
+  const book = await api('/api/books/' + id);
+  $('b-title').textContent = book.title;
+  $('b-author').textContent = book.author;
+  $('b-year').textContent = book.pubYear;
+  $('catalog').hidden = true;
+  $('details').hidden = false;
+  $('error').textContent = '';
+  await loadComments();
+}
+
+async function loadComments() {
+  const data = await api(`/api/books/${state.bookId}/comments`);
+  const list = $('comment-list');
+  list.innerHTML = '';
+  if (!data.items.length) list.innerHTML = '<li>Ще немає відгуків.</li>';
+  for (const c of data.items) {
+    const li = document.createElement('li');
+    const b = document.createElement('b');
+    b.textContent = c.author + ': ';
+    const del = document.createElement('button');
+    del.textContent = 'Видалити';
+    del.onclick = async () => {
+      try { await api(`/api/books/${state.bookId}/comments/${c.id}`, { method: 'DELETE' }); await loadComments(); }
+      catch (e) { $('error').textContent = e.message; }
+    };
+    const time = document.createElement('span');
+    time.className = 'muted';
+    time.textContent = ` (${new Date(c.createdAt).toLocaleString('uk-UA')}) `;
+    li.append(b, c.text, time, del);
+    list.appendChild(li);
+  }
+}
+
+$('search').onsubmit = e => { e.preventDefault(); state.page = 0; loadBooks(); };
+$('prev').onclick = () => { state.page--; loadBooks(); };
+$('next').onclick = () => { state.page++; loadBooks(); };
+$('back').onclick = () => { $('details').hidden = true; $('catalog').hidden = false; loadBooks(); };
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    await api('/api/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bookId: state.bookId, author: f.get('author'), text: f.get('text') })
+    });
+    e.target.reset();
+    $('error').textContent = '';
+    await loadComments();
+  } catch (err) { $('error').textContent = err.message; }
+};
+
+loadBooks();
+</script>
+</body>
+</html>

@@ -10,7 +10,7 @@ import sumdu.edu.ua.persistence.jdbc.JdbcCommentRepository;
 
 /**
  * Composition root: єдине місце, яке знає про конкретні реалізації портів (JDBC).
- * Сервлети з пакету web отримують звідси лише сервіси з core,
+ * Контролери з пакету web отримують звідси лише сервіси з core,
  * тому самі від persistence не залежать.
  */
 public final class Beans {
@@ -37,7 +37,7 @@ public final class Beans {
 
   private static <T> T require(T bean) {
     if (bean == null) {
-      throw new IllegalStateException("Beans are not initialized: is AppInit registered in web.xml?");
+      throw new IllegalStateException("Beans are not initialized: call Beans.init() first");
     }
     return bean;
   }

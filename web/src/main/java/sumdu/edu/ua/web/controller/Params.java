@@ -1,8 +1,8 @@
-package sumdu.edu.ua.web.http;
+package sumdu.edu.ua.web.controller;
 
 import sumdu.edu.ua.core.exception.ValidationException;
 
-/** Розбір параметрів запиту: некоректне число дає 400, а не 500. */
+/** Розбір параметрів: некоректне число дає 400 через app.exception(), а не 500. */
 final class Params {
   private Params() {}
 

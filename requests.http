@@ -1,0 +1,59 @@
+### Лабораторна 3: перевірка маршрутів (IntelliJ HTTP Client / REST Client у VS Code)
+### Спочатку запустіть JavalinBookApp
+
+### Усі книги (сторінка 0, 10 штук)
+GET http://localhost:8080/api/books
+
+### Query-параметри: пошук, сортування, пагінація
+GET http://localhost:8080/api/books?q=java&sort=-pubYear&page=0&size=5
+
+### Path-параметр
+GET http://localhost:8080/api/books/1
+
+### Відгуки до книги
+GET http://localhost:8080/api/books/1/comments
+
+### POST: додати відгук (201)
+POST http://localhost:8080/api/comments
+Content-Type: application/json
+
+{
+  "bookId": 1,
+  "author": "Student",
+  "text": "Interesting book"
+}
+
+### POST: додати книгу (201)
+POST http://localhost:8080/api/books
+Content-Type: application/json
+
+{
+  "title": "Енеїда",
+  "author": "Іван Котляревський",
+  "pubYear": 1798
+}
+
+### DELETE: видалити відгук (204; 409, якщо старший за 24 год). Підставте id з відповіді POST
+DELETE http://localhost:8080/api/books/1/comments/1
+
+### Помилка 400: id не число
+GET http://localhost:8080/api/books/abc
+
+### Помилка 400: некоректне сортування
+GET http://localhost:8080/api/books?sort=password
+
+### Помилка 400: порожній автор
+POST http://localhost:8080/api/comments
+Content-Type: application/json
+
+{
+  "bookId": 1,
+  "author": " ",
+  "text": "x"
+}
+
+### Помилка 404: книги не існує
+GET http://localhost:8080/api/books/999
+
+### Помилка 404: маршруту не існує
+GET http://localhost:8080/api/nope

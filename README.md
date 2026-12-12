@@ -1,25 +1,30 @@
-# Лабораторна робота 2: 3-рівнева архітектура
+# Лабораторна робота 3: мікрофреймворк Javalin
 
-Курс «Сучасні фреймворки програмування». Багатомодульний Maven-проєкт: каталог книг із відгуками,
-пошуком, пагінацією, сортуванням і видаленням відгуку за бізнес-правилом (лише протягом 24 годин).
+Курс «Сучасні фреймворки програмування». Той самий каталог книг з відгуками, що й у лабораторній 2,
+але HTTP-рівень (модуль `web`) реалізовано на Javalin замість сервлетів.
+Модулі `core` і `persistence` не змінювались.
 
-## Модулі та напрямок залежностей
+## Модулі
 
-```
-web (war)  ──►  core (jar)  ◄──  persistence (jar)
-   │                                   ▲
-   └──── config (composition root) ────┘
-```
-
-| Модуль | Призначення | Пакети |
+| Модуль | Призначення | Зміни в лаб. 3 |
 |---|---|---|
-| `core` | доменні моделі, порти (інтерфейси), сервіси з бізнес-правилами; без Servlet API і JDBC | `sumdu.edu.ua.core.domain`, `.port`, `.service`, `.exception` |
-| `persistence` | реалізація портів через JDBC/H2, схема БД | `sumdu.edu.ua.persistence.jdbc` |
-| `web` | HTTP-контракти (сервлети, JSP), JSON-помилки, логування | `sumdu.edu.ua.web.http`, `.web.error` |
-| `web` → `config` | composition root: створює JDBC-репозиторії та передає їх сервісам | `sumdu.edu.ua.config` |
+| `core` | доменні моделі, порти, сервіси з бізнес-правилами | без змін |
+| `persistence` | JDBC/H2-реалізація портів | без змін |
+| `web` | REST API на Javalin, middleware, обробка помилок, HTML-клієнт | сервлети, JSP і `web.xml` замінено на Javalin; `war` → `jar` |
 
-Сервлети працюють лише з сервісами з `core`. Конкретні JDBC-класи знає тільки `config.Beans`,
-тому правило «web не залежить від persistence» виконується і перевіряється ArchUnit.
+Структура `web`:
+
+```
+web/src/main/java/sumdu/edu/ua/
+├─ config/Beans.java                  composition root (JDBC-репозиторії → сервіси)
+└─ web/
+   ├─ JavalinBookApp.java             main(): Javalin.create(), before/after, exception, маршрути, start(8080)
+   ├─ controller/BooksController.java  /api/books, /api/books/{id}
+   ├─ controller/CommentsController.java  /api/comments, /api/books/{bookId}/comments...
+   ├─ dto/                             CommentRequest, BookRequest (тіла POST)
+   └─ error/ErrorHandlers.java         app.exception() → JSON-помилки
+web/src/main/resources/public/index.html   клієнт REST API (fetch)
+```
 
 ## Версії
 
@@ -27,75 +32,57 @@ web (war)  ──►  core (jar)  ◄──  persistence (jar)
 |---|---|
 | JDK | 27 (код компілюється з `release` = 21) |
 | Maven | 3.9.16 (вбудований в IntelliJ IDEA) |
-| Jetty (jetty-maven-plugin) | 11.0.24 |
-| Jakarta Servlet API | 5.0.0 (provided) |
-| JSTL | 2.0.0 |
+| Javalin | 6.2.0 (вбудований Jetty 11) |
+| Jackson Databind / JSR-310 | 2.17.2 |
 | H2 | 2.2.224 |
-| Jackson Databind | 2.17.2 |
 | SLF4J / Logback | 2.0.13 / 1.5.6 |
 | JUnit / ArchUnit | 5.10.2 / 1.3.0 |
 
-## Збірка, тести, запуск
+## Збірка і запуск
 
 ```bash
-mvn clean install          # збирає всі модулі й запускає тести
-mvn -pl web jetty:run      # запускає web на http://localhost:8080/books
+mvn clean install        # збирає всі модулі й запускає тести
+mvn -pl web exec:java    # запускає JavalinBookApp на http://localhost:8080/
 # зупинити: Ctrl+C
 ```
 
-В IntelliJ: вкладка Maven → `mpf-labs-parent` → Lifecycle → `install`,
-потім `web` → Plugins → jetty → `jetty:run`.
+В IntelliJ: після `install` відкрийте `web/src/main/java/sumdu/edu/ua/web/JavalinBookApp.java`
+і натисніть зелену стрілку біля `main`.
 
-## База даних
-
-- URL: `jdbc:h2:file:./data/guest;AUTO_SERVER=TRUE`
-- Файл: `./data/guest.mv.db` відносно робочої папки запуску
-  (`mvn -pl web jetty:run` з кореня → `./data`; запуск з IntelliJ для модуля web → `web/data`)
-- Схему (`persistence/src/main/resources/schema.sql`) створює `DbInit` при старті;
-  якщо каталог порожній, додаються 12 книг для прикладу.
-
-## HTTP-контракти
+## REST API
 
 | Метод | Адреса | Опис | Успіх |
 |---|---|---|---|
-| GET | `/books?q=&page=&size=&sort=` | список книг (HTML): пошук за назвою/автором, сторінки з 0, `size` 1–100, `sort` = `id`, `title`, `author`, `pubYear`, префікс `-` для спадного порядку | 200 |
-| GET | `/books/{id}` | сторінка книги з відгуками | 200 |
-| POST | `/books/{id}/comments` | додати відгук (`author` ≤ 64, `text` ≤ 1000) | 302 на сторінку книги |
-| POST | `/books/{id}/comments` з `_method=delete&commentId=` | видалити відгук з HTML-форми | 302 |
-| DELETE | `/books/{id}/comments/{commentId}` | видалити відгук | 204 |
-| GET | `/api/books?q=&page=&size=&sort=` | те саме, що `/books`, у JSON | 200 |
+| GET | `/api/books?q=&page=&size=&sort=` | сторінка книг; `sort` = `id`, `title`, `author`, `pubYear`, префікс `-` для спадного порядку | 200 |
+| GET | `/api/books/{id}` | одна книга | 200 |
 | POST | `/api/books` `{"title","author","pubYear"}` | додати книгу | 201 |
+| GET | `/api/books/{bookId}/comments?page=&size=` | відгуки до книги | 200 |
+| POST | `/api/comments` `{"bookId","author","text"}` | додати відгук | 201 |
+| DELETE | `/api/books/{bookId}/comments/{commentId}` | видалити відгук | 204 |
+| GET | `/` | HTML-клієнт (`index.html`) | 200 |
 
-### Коди помилок
+Помилки (один JSON-формат `{"timestamp","status","error","message","path"}`):
+400 – некоректні параметри або тіло запиту; 404 – немає книги, відгуку чи маршруту;
+409 – відгук старший за 24 години; 500 – збій БД.
 
-| Код | Коли |
-|---|---|
-| 400 | некоректні параметри (`page`, `size`, `sort`, нечисловий id) або поля відгуку |
-| 404 | книги / відгуку / адреси не існує |
-| 405 | метод не підтримується |
-| 409 | відгук старший за 24 години, видалити не можна |
-| 500 | збій БД |
+Готові запити для перевірки: `requests.http` (IntelliJ HTTP Client або REST Client у VS Code).
 
-Усі помилки повертаються в одному JSON-форматі (`Content-Type: application/json; charset=UTF-8`):
+## Middleware і логування
 
-```json
-{"timestamp":"2026-12-11T13:49:05Z","status":409,"error":"Conflict",
- "message":"Comment is older than 24 hours and cannot be deleted","path":"/books/1/comments"}
-```
+- `app.before()` – `INFO GET /api/books` для кожного запиту;
+- `app.after()` – `INFO GET /api/books -> 200`;
+- `ErrorHandlers` – `WARN` для 4xx, `ERROR` зі стектрейсом для 5xx;
+- контролери – `INFO Comment created: ...` / `Comment deleted: ...`.
 
-## Логування
+## База даних
 
-| Рівень | Коли | Приклад |
-|---|---|---|
-| INFO | створення / видалення відгуку | `Comment created: id=1, bookId=1, author='Дмитро', length=13` |
-| WARN | відповідь 4xx (`ErrorFilter`) | `DELETE /books/1/comments/1 -> 404 Comment 1 for book 1 not found` |
-| ERROR | відповідь 5xx, зі стектрейсом | `GET /books -> 500 Internal server error` |
+`jdbc:h2:file:./data/guest;AUTO_SERVER=TRUE`, файл `./data/guest.mv.db` відносно робочої папки запуску.
+Схему створює `DbInit` при старті, порожній каталог заповнюється 12 книгами.
 
 ## Тести
 
 | Модуль | Тест | Що перевіряє |
 |---|---|---|
-| core | `CoreArchitectureTest` | core не залежить від Servlet API / JDBC і від persistence / web; сервлети лише у web; репозиторії лише у persistence |
-| core | `CommentServiceTest` | правило 24 годин (23 год – видаляється, 25 год – 409), 404, валідація |
-| persistence | `PersistenceArchitectureTest` | репозиторії лише у persistence і реалізують порти з core; persistence не залежить від web |
-| web | `WebArchitectureTest` | web не залежить від persistence і JDBC; сервлети лише у web |
+| core | `CoreArchitectureTest`, `CommentServiceTest` | core без Servlet API / JDBC; правило 24 годин |
+| persistence | `PersistenceArchitectureTest` | репозиторії лише у persistence і реалізують порти |
+| web | `WebArchitectureTest` | web не залежить від persistence, JDBC і Servlet API напряму; контролери лише у web |

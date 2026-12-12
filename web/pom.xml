@@ -12,12 +12,12 @@
   </parent>
 
   <artifactId>web</artifactId>
-  <packaging>war</packaging>
+  <!-- Javalin запускається як звичайний Java-застосунок з main(), тому WAR більше не потрібен -->
+  <packaging>jar</packaging>
   <name>web</name>
 
   <properties>
-    <jakarta.servlet.version>5.0.0</jakarta.servlet.version>
-    <jetty.version>11.0.24</jetty.version>
+    <javalin.version>6.2.0</javalin.version>
     <jackson.version>2.17.2</jackson.version>
     <logback.version>1.5.6</logback.version>
   </properties>
@@ -36,32 +36,22 @@
       <version>${project.version}</version>
     </dependency>
 
+    <!-- Javalin: маршрутизація поверх вбудованого Jetty -->
     <dependency>
-      <groupId>jakarta.servlet</groupId>
-      <artifactId>jakarta.servlet-api</artifactId>
-      <version>${jakarta.servlet.version}</version>
-      <scope>provided</scope>
+      <groupId>io.javalin</groupId>
+      <artifactId>javalin</artifactId>
+      <version>${javalin.version}</version>
     </dependency>
 
-    <!-- JSTL для JSP-сторінок (Jakarta EE 9).
-         provided: jetty-maven-plugin уже містить JSTL, друга копія дає попередження "scanned from multiple locations".
-         Для розгортання WAR на окремому сервері без JSTL приберіть scope. -->
-    <dependency>
-      <groupId>jakarta.servlet.jsp.jstl</groupId>
-      <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
-      <version>2.0.0</version>
-      <scope>provided</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.glassfish.web</groupId>
-      <artifactId>jakarta.servlet.jsp.jstl</artifactId>
-      <version>2.0.0</version>
-      <scope>provided</scope>
-    </dependency>
-
+    <!-- JSON: Javalin використовує Jackson, JavaTimeModule потрібен для Instant (createdAt) -->
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
+      <version>${jackson.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.datatype</groupId>
+      <artifactId>jackson-datatype-jsr310</artifactId>
       <version>${jackson.version}</version>
     </dependency>
 
@@ -79,25 +69,14 @@
   </dependencies>
 
   <build>
-    <finalName>web</finalName>
     <plugins>
+      <!-- mvn -pl web exec:java -->
       <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-war-plugin</artifactId>
-        <version>3.4.0</version>
-      </plugin>
-
-      <plugin>
-        <groupId>org.eclipse.jetty</groupId>
-        <artifactId>jetty-maven-plugin</artifactId>
-        <version>${jetty.version}</version>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.5.0</version>
         <configuration>
-          <webApp>
-            <contextPath>/</contextPath>
-          </webApp>
-          <httpConnector>
-            <port>8080</port>
-          </httpConnector>
+          <mainClass>sumdu.edu.ua.web.JavalinBookApp</mainClass>
         </configuration>
       </plugin>
     </plugins>

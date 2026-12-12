@@ -6,11 +6,10 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import jakarta.servlet.http.HttpServlet;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** Архітектурні правила модуля web. */
+/** Архітектурні правила модуля web (версія на Javalin). */
 class WebArchitectureTest {
   private static JavaClasses classes;
 
@@ -41,9 +40,19 @@ class WebArchitectureTest {
   }
 
   @Test
-  void servletsShouldResideOnlyInWeb() {
+  void webShouldNotUseServletApiDirectly() {
+    noClasses()
+        .that().resideInAPackage("..web..")
+        .should().dependOnClassesThat()
+        .resideInAnyPackage("jakarta.servlet..", "javax.servlet..")
+        .because("HTTP is handled through Javalin Context, not HttpServletRequest/Response")
+        .check(classes);
+  }
+
+  @Test
+  void controllersShouldResideOnlyInWeb() {
     classes()
-        .that().haveSimpleNameEndingWith("Servlet").or().areAssignableTo(HttpServlet.class)
+        .that().haveSimpleNameEndingWith("Controller").or().haveSimpleNameEndingWith("Servlet")
         .should().resideInAPackage("..web..")
         .check(classes);
   }
