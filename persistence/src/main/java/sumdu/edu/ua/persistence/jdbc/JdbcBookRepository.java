@@ -27,7 +27,9 @@ public class JdbcBookRepository implements CatalogRepositoryPort {
     boolean filter = q != null && !q.isBlank();
     String where = filter ? " where lower(title) like ? or lower(author) like ?" : "";
 
-    String column = SORT_COLUMNS.getOrDefault(request.getSortField(), "id");
+    String sortField = request.getSortField();
+    // Map.of не допускає null-ключів, тому відсутнє сортування обробляємо окремо
+    String column = sortField == null ? "id" : SORT_COLUMNS.getOrDefault(sortField, "id");
     String direction = request.getSortField() == null || request.isDescending() ? "desc" : "asc";
     // друге поле id робить порядок стабільним для однакових значень
     String sql = "select id, title, author, pub_year from books" + where
