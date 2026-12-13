@@ -57,6 +57,16 @@ class WebArchitectureTest {
   }
 
   @Test
+  void coreShouldStayFreeOfSpring() {
+    noClasses()
+        .that().resideInAPackage("..core..")
+        .should().dependOnClassesThat()
+        .resideInAPackage("org.springframework..")
+        .because("core services become beans through @Bean in CoreConfig, not through annotations")
+        .check(classes);
+  }
+
+  @Test
   void coreShouldNotDependOnServletOrJdbc() {
     noClasses()
         .that().resideInAPackage("..core..")

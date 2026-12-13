@@ -15,13 +15,7 @@
   <packaging>war</packaging>
   <name>web</name>
 
-  <properties>
-    <jakarta.servlet.version>5.0.0</jakarta.servlet.version>
-    <jetty.version>11.0.24</jetty.version>
-    <jackson.version>2.17.2</jackson.version>
-    <logback.version>1.5.6</logback.version>
-  </properties>
-
+  <!-- Версії Spring Boot, Tomcat, Jackson, Logback задає BOM spring-boot-dependencies (кореневий pom.xml) -->
   <dependencies>
     <!-- web працює через сервіси й порти з core -->
     <dependency>
@@ -29,76 +23,75 @@
       <artifactId>core</artifactId>
       <version>${project.version}</version>
     </dependency>
-    <!-- persistence потрібен лише composition root (пакет config), сам web від нього не залежить -->
+    <!-- Реалізації портів (@Repository) знаходить сканування компонентів; напряму web їх не імпортує -->
     <dependency>
       <groupId>sumdu.edu.ua</groupId>
       <artifactId>persistence</artifactId>
       <version>${project.version}</version>
     </dependency>
 
+    <!-- Основні залежності Spring Boot: IoC-контейнер, автоконфігурація, логування -->
     <dependency>
-      <groupId>jakarta.servlet</groupId>
-      <artifactId>jakarta.servlet-api</artifactId>
-      <version>${jakarta.servlet.version}</version>
-      <scope>provided</scope>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter</artifactId>
+    </dependency>
+    <!-- Веб-стартер із вбудованим Tomcat -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
 
-    <!-- JSTL для JSP-сторінок (Jakarta EE 9).
-         provided: jetty-maven-plugin уже містить JSTL, друга копія дає попередження "scanned from multiple locations".
-         Для розгортання WAR на окремому сервері без JSTL приберіть scope. -->
+    <!-- Підтримка JSP у вбудованому Tomcat -->
+    <dependency>
+      <groupId>org.apache.tomcat.embed</groupId>
+      <artifactId>tomcat-embed-jasper</artifactId>
+    </dependency>
+    <!-- JSTL 3.0 для JSP-сторінок (Jakarta EE 10) -->
     <dependency>
       <groupId>jakarta.servlet.jsp.jstl</groupId>
       <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
-      <version>2.0.0</version>
-      <scope>provided</scope>
+      <version>3.0.0</version>
     </dependency>
     <dependency>
       <groupId>org.glassfish.web</groupId>
       <artifactId>jakarta.servlet.jsp.jstl</artifactId>
-      <version>2.0.0</version>
-      <scope>provided</scope>
+      <version>3.0.1</version>
     </dependency>
 
+    <!-- Тести Spring-контексту: @SpringBootTest, TestRestTemplate, AssertJ -->
     <dependency>
-      <groupId>com.fasterxml.jackson.core</groupId>
-      <artifactId>jackson-databind</artifactId>
-      <version>${jackson.version}</version>
-    </dependency>
-
-    <!-- логування -->
-    <dependency>
-      <groupId>org.slf4j</groupId>
-      <artifactId>slf4j-api</artifactId>
-      <version>${slf4j.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>ch.qos.logback</groupId>
-      <artifactId>logback-classic</artifactId>
-      <version>${logback.version}</version>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 
   <build>
-    <finalName>web</finalName>
     <plugins>
+      <!-- WAR без web.xml: його замінила конфігурація Spring -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-war-plugin</artifactId>
         <version>3.4.0</version>
+        <configuration>
+          <failOnMissingWebXml>false</failOnMissingWebXml>
+        </configuration>
       </plugin>
 
+      <!-- mvn -pl web spring-boot:run; також пакує виконуваний WAR -->
       <plugin>
-        <groupId>org.eclipse.jetty</groupId>
-        <artifactId>jetty-maven-plugin</artifactId>
-        <version>${jetty.version}</version>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
         <configuration>
-          <webApp>
-            <contextPath>/</contextPath>
-          </webApp>
-          <httpConnector>
-            <port>8080</port>
-          </httpConnector>
+          <mainClass>sumdu.edu.ua.web.AppInit</mainClass>
         </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>repackage</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>

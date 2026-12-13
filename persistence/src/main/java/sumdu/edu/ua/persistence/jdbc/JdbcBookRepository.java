@@ -7,12 +7,16 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.stereotype.Repository;
 import sumdu.edu.ua.core.domain.Book;
 import sumdu.edu.ua.core.domain.Page;
 import sumdu.edu.ua.core.domain.PageRequest;
 import sumdu.edu.ua.core.port.CatalogRepositoryPort;
 
-/** Реалізація CatalogRepositoryPort через JDBC/H2. */
+/** Реалізація CatalogRepositoryPort через JDBC/H2.
+ * @Repository: бін Spring, який знаходить сканування компонентів і впроваджує за типом порту з core.
+ */
+@Repository
 public class JdbcBookRepository implements CatalogRepositoryPort {
 
   /** Білий список: поле сортування → колонка. Значення від клієнта ніколи не потрапляє в SQL напряму. */

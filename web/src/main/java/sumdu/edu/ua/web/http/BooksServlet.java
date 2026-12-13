@@ -7,43 +7,54 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import sumdu.edu.ua.config.Beans;
-import sumdu.edu.ua.core.domain.Book;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import sumdu.edu.ua.config.CatalogProperties;
 import sumdu.edu.ua.core.domain.Comment;
 import sumdu.edu.ua.core.exception.NotFoundException;
 import sumdu.edu.ua.core.service.BookService;
 import sumdu.edu.ua.core.service.CommentService;
+import sumdu.edu.ua.web.service.BookPageService;
 
 /**
- * HTML-інтерфейс каталогу.
+ * HTML-інтерфейс каталогу (той самий, що в лаб. 2), але тепер це бін Spring.
  *   GET    /books?q=&page=&size=&sort=          список книг
  *   GET    /books/{id}                           сторінка книги з відгуками
  *   POST   /books/{id}/comments                  додати відгук (author, text)
  *   POST   /books/{id}/comments  _method=delete  видалити відгук з HTML-форми (commentId)
  *   DELETE /books/{id}/comments/{commentId}      видалити відгук (204)
- * Помилки перетворює на JSON ErrorFilter.
+ *
+ * Ін'єкція залежностей:
+ *   - через конструктор: BookService, CommentService, BookPageService (обов'язкові, final);
+ *   - через поле (@Autowired): CatalogProperties – для демонстрації другого способу.
  */
+@Component
 public class BooksServlet extends HttpServlet {
   private static final Logger log = LoggerFactory.getLogger(BooksServlet.class);
 
-  private BookService books;
-  private CommentService comments;
+  private final transient BookService books;
+  private final transient CommentService comments;
+  private final transient BookPageService pages;
 
-  @Override
-  public void init() {
-    books = Beans.bookService();
-    comments = Beans.commentService();
+  @Autowired
+  private transient CatalogProperties catalog;
+
+  public BooksServlet(BookService books, CommentService comments, BookPageService pages) {
+    this.books = books;
+    this.comments = comments;
+    this.pages = pages;
   }
 
   @Override
   protected void doGet(HttpServletRequest req, HttpServletResponse resp)
       throws ServletException, IOException {
     String[] path = segments(req);
+    req.setAttribute("catalogTitle", catalog.title());
 
     if (path.length == 0) {
       String q = req.getParameter("q");
       int page = Params.intParam(req.getParameter("page"), "page", 0);
-      int size = Params.intParam(req.getParameter("size"), "size", 10);
+      int size = Params.intParam(req.getParameter("size"), "size", catalog.defaultPageSize());
       String sort = req.getParameter("sort");
       if (sort == null || sort.isBlank()) {
         sort = "title";
@@ -57,9 +68,9 @@ public class BooksServlet extends HttpServlet {
 
     if (path.length == 1) {
       long id = Params.longParam(path[0], "id");
-      Book book = books.get(id);
-      req.setAttribute("book", book);
-      req.setAttribute("comments", comments.list(id, 0, 50).getItems());
+      var page = pages.load(id);
+      req.setAttribute("book", page.book());
+      req.setAttribute("comments", page.comments());
       req.getRequestDispatcher("/WEB-INF/views/book.jsp").forward(req, resp);
       return;
     }

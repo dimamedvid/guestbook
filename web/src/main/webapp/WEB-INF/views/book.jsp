@@ -1,5 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" language="java" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <!doctype html>
 <html lang="uk">
 <head>
@@ -14,7 +14,7 @@
   </style>
 </head>
 <body>
-<p><a href="${pageContext.request.contextPath}/books">← До каталогу</a></p>
+<p><a href="${pageContext.request.contextPath}/books">← <c:out value="${catalogTitle}"/></a></p>
 
 <h1><c:out value="${book.title}"/></h1>
 <p><i><c:out value="${book.author}"/></i>, ${book.pubYear}</p>

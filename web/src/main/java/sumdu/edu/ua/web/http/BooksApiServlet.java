@@ -8,7 +8,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import sumdu.edu.ua.config.Beans;
+import org.springframework.stereotype.Component;
+import sumdu.edu.ua.config.CatalogProperties;
 import sumdu.edu.ua.core.domain.Book;
 import sumdu.edu.ua.core.exception.ValidationException;
 import sumdu.edu.ua.core.service.BookService;
@@ -17,21 +18,24 @@ import sumdu.edu.ua.core.service.BookService;
  * JSON-API каталогу.
  *   GET  /api/books?q=&page=&size=&sort=   сторінка книг у JSON
  *   POST /api/books  {"title","author","pubYear"}   додати книгу (201)
+ * Бін Spring: BookService і CatalogProperties приходять через конструктор.
  */
+@Component
 public class BooksApiServlet extends HttpServlet {
   private static final Logger log = LoggerFactory.getLogger(BooksApiServlet.class);
-  private final ObjectMapper om = new ObjectMapper();
-  private BookService books;
+  private final transient ObjectMapper om = new ObjectMapper();
+  private final transient BookService books;
+  private final transient CatalogProperties catalog;
 
-  @Override
-  public void init() {
-    books = Beans.bookService();
+  public BooksApiServlet(BookService books, CatalogProperties catalog) {
+    this.books = books;
+    this.catalog = catalog;
   }
 
   @Override
   protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
     int page = Params.intParam(req.getParameter("page"), "page", 0);
-    int size = Params.intParam(req.getParameter("size"), "size", 10);
+    int size = Params.intParam(req.getParameter("size"), "size", catalog.defaultPageSize());
     var result = books.search(req.getParameter("q"), page, size, req.getParameter("sort"));
     resp.setContentType("application/json; charset=UTF-8");
     om.writeValue(resp.getWriter(), result);

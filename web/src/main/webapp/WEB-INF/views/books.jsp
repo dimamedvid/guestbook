@@ -1,10 +1,10 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" language="java" %>
-<%@ taglib uri="http://java.sun.com/jsp/jstl/core" prefix="c" %>
+<%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <!doctype html>
 <html lang="uk">
 <head>
   <meta charset="utf-8">
-  <title>Каталог книг</title>
+  <title><c:out value="${catalogTitle}"/></title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
     form.search { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
@@ -14,7 +14,7 @@
   </style>
 </head>
 <body>
-<h1>Каталог книг</h1>
+<h1><c:out value="${catalogTitle}"/></h1>
 
 <form class="search" method="get" action="${pageContext.request.contextPath}/books">
   <input type="text" name="q" value="<c:out value='${q}'/>" placeholder="Назва або автор">
