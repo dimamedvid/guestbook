@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+
+<head th:replace="~{fragments/header :: head(${book.title})}"></head>
+
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+
+<main>
+  <p><a th:href="@{/books}" th:text="#{nav.back}">← До каталогу</a></p>
+
+  <h1 th:text="${book.title}">Кобзар</h1>
+  <p><i th:text="${book.author}">Тарас Шевченко</i>, <span th:text="${book.pubYear}">1840</span></p>
+
+  <p class="flash" th:if="${flash}" th:text="#{__${flash}__}">Відгук додано.</p>
+  <p class="flash error" th:if="${flashError}" th:text="#{__${flashError}__}">Відгук не можна видалити.</p>
+
+  <h2 th:text="#{comments.title}">Відгуки</h2>
+
+  <p class="empty" th:if="${#lists.isEmpty(comments)}" th:text="#{comments.empty}">Ще немає відгуків.</p>
+
+  <ul class="comments" th:unless="${#lists.isEmpty(comments)}">
+    <li th:each="c : ${comments}">
+      <b th:text="${c.author}">Дмитро</b>: <span th:text="${c.text}">Чудова книга</span>
+      <span class="muted" th:text="${#temporals.format(c.createdAt, 'dd.MM.yyyy HH:mm')}">13.12.2026 16:00</span>
+      <!-- HTML-форма вміє лише GET і POST, тому видалення – окремий POST-маршрут -->
+      <form th:action="@{/books/{id}/comments/{cid}/delete(id=${book.id},cid=${c.id})}" method="post" style="display:inline">
+        <button type="submit" class="link" th:text="#{comments.delete}">Видалити</button>
+      </form>
+    </li>
+  </ul>
+  <p class="muted" th:text="#{comments.hint}">Відгук можна видалити лише протягом 24 годин.</p>
+
+  <h3 th:text="#{comments.add}">Додати відгук</h3>
+  <form class="form" th:action="@{/books/{id}/comments(id=${book.id})}" th:object="${commentForm}" method="post">
+    <div class="errors" th:if="${#fields.hasGlobalErrors()}">
+      <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Помилка</p>
+    </div>
+    <label>
+      <span th:text="#{comments.author}">Ваше імʼя</span>
+      <input type="text" th:field="*{author}" th:errorclass="invalid" maxlength="64">
+      <span class="field-error" th:if="${#fields.hasErrors('author')}" th:errors="*{author}">Поле обовʼязкове</span>
+    </label>
+    <label>
+      <span th:text="#{comments.text}">Ваш відгук</span>
+      <textarea th:field="*{text}" th:errorclass="invalid" rows="3" maxlength="1000"></textarea>
+      <span class="field-error" th:if="${#fields.hasErrors('text')}" th:errors="*{text}">Поле обовʼязкове</span>
+    </label>
+    <p><button type="submit" th:text="#{form.add}">Додати</button></p>
+  </form>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+</body>
+</html>

@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -13,6 +15,7 @@ import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -22,15 +25,17 @@ import sumdu.edu.ua.core.exception.NotFoundException;
 import sumdu.edu.ua.core.exception.ValidationException;
 
 /**
- * Базова система обробки помилок Spring MVC.
- * @RestControllerAdvice перехоплює винятки з усіх контролерів, а @ExceptionHandler
+ * Обробка помилок REST API (/api/...): відповідь у JSON.
+ * @RestControllerAdvice(annotations = RestController.class) діє лише на REST-контролери;
+ * помилки HTML-сторінок обробляє ViewExceptionHandler. @ExceptionHandler
  * визначає, який HTTP-статус повернути. Формат відповіді однаковий:
  *   {"timestamp": "...", "status": 404, "error": "Not Found", "message": "...", "path": "/books/999"}
  * Логування: WARN для 4xx, ERROR зі стектрейсом для 5xx.
  */
-@RestControllerAdvice
-public class GlobalExceptionHandler {
-  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+@RestControllerAdvice(annotations = RestController.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class ApiExceptionHandler {
+  private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
   // --- помилки бізнес-логіки з core ---
 

@@ -1,27 +1,37 @@
 package sumdu.edu.ua.web.controller;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import sumdu.edu.ua.config.CatalogProperties;
 import sumdu.edu.ua.core.domain.Book;
-import sumdu.edu.ua.core.domain.Page;
+import sumdu.edu.ua.core.exception.ValidationException;
 import sumdu.edu.ua.core.service.BookService;
+import sumdu.edu.ua.web.form.BookForm;
+import sumdu.edu.ua.web.form.CommentForm;
 import sumdu.edu.ua.web.service.BookPageService;
-import sumdu.edu.ua.web.service.BookPageService.BookPage;
 
 /**
- * Замінює BooksServlet з лаб. 4. Повертає JSON замість JSP.
- *   GET /books?q=&page=&size=&sort=   список книг
- *   GET /books/{id}                    книга разом з відгуками
- *
- * @RestController = @Controller + @ResponseBody: те, що повертає метод, Jackson перетворює в JSON.
+ * MVC-контролер каталогу. Методи повертають не JSON, а ім'я шаблону:
+ * Spring передає Model у Thymeleaf, і той генерує HTML з templates/&lt;ім'я&gt;.html.
+ *   GET  /books?q=&page=&size=&sort=   books.html          список книг
+ *   GET  /books/add                     book-form.html      форма додавання
+ *   POST /books/add                     redirect:/books     збереження (або форма з помилками)
+ *   GET  /books/{id}                    book-comments.html  книга з відгуками
  */
-@RestController
+@Controller
 @RequestMapping("/books")
 public class BooksController {
+  private static final Logger log = LoggerFactory.getLogger(BooksController.class);
 
   private final BookService books;
   private final BookPageService pages;
@@ -34,16 +44,65 @@ public class BooksController {
   }
 
   @GetMapping
-  public Page<Book> list(@RequestParam(required = false) String q,
-                         @RequestParam(defaultValue = "0") int page,
-                         @RequestParam(required = false) Integer size,
-                         @RequestParam(defaultValue = "title") String sort) {
+  public String list(@RequestParam(required = false) String q,
+                     @RequestParam(defaultValue = "0") int page,
+                     @RequestParam(required = false) Integer size,
+                     @RequestParam(defaultValue = "title") String sort,
+                     Model model) {
     int pageSize = size == null ? catalog.defaultPageSize() : size;
-    return books.search(q, page, pageSize, sort);
+    model.addAttribute("result", books.search(q, page, pageSize, sort));
+    model.addAttribute("q", q == null ? "" : q.trim());
+    model.addAttribute("sort", sort);
+    model.addAttribute("size", pageSize);
+    return "books";
+  }
+
+  @GetMapping("/add")
+  public String addForm(Model model) {
+    model.addAttribute("bookForm", new BookForm());
+    return "book-form";
+  }
+
+  /**
+   * Form binding: Spring створює BookForm і заповнює його полями форми (title, author, pubYear).
+   * Помилки перевірки записуються в BindingResult і показуються біля полів через th:errors.
+   */
+  @PostMapping("/add")
+  public String add(@ModelAttribute("bookForm") BookForm form, BindingResult errors,
+                    RedirectAttributes redirect) {
+    if (form.getTitle() == null || form.getTitle().isBlank()) {
+      errors.rejectValue("title", "error.required");
+    }
+    if (form.getAuthor() == null || form.getAuthor().isBlank()) {
+      errors.rejectValue("author", "error.required");
+    }
+    if (form.getPubYear() == null && !errors.hasFieldErrors("pubYear")) {
+      errors.rejectValue("pubYear", "error.required");
+    }
+    if (errors.hasErrors()) {
+      return "book-form";
+    }
+    try {
+      Book saved = books.add(form.getTitle(), form.getAuthor(), form.getPubYear());
+      log.info("Book created: id={}, title='{}'", saved.getId(), saved.getTitle());
+      redirect.addFlashAttribute("flash", "flash.bookAdded");
+      redirect.addFlashAttribute("flashArg", saved.getTitle());
+      return "redirect:/books";
+    } catch (ValidationException e) {
+      // правила з core (наприклад, рік у майбутньому або задовга назва)
+      errors.reject("error.invalid", new Object[] {e.getMessage()}, e.getMessage());
+      return "book-form";
+    }
   }
 
   @GetMapping("/{id}")
-  public BookPage book(@PathVariable long id) {
-    return pages.load(id);
+  public String book(@PathVariable long id, Model model) {
+    var page = pages.load(id);
+    model.addAttribute("book", page.book());
+    model.addAttribute("comments", page.comments());
+    if (!model.containsAttribute("commentForm")) {
+      model.addAttribute("commentForm", new CommentForm());
+    }
+    return "book-comments";
   }
 }

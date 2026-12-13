@@ -1,50 +1,54 @@
-# Лабораторна робота 5: Spring MVC
+# Лабораторна робота 6: Шаблонізація з Thymeleaf
 
-Курс «Сучасні фреймворки програмування». Каталог книг з відгуками з лабораторної 4 (Spring Boot),
-у якому сервлети замінено на контролери Spring MVC. Застосунок повертає JSON (MVC без шару View).
+Курс «Сучасні фреймворки програмування». Каталог книг з лабораторної 5 (Spring MVC),
+у якому контролери тепер повертають HTML-сторінки, згенеровані Thymeleaf, а інтерфейс
+перекладено українською, англійською і французькою.
 
-## Що змінилося порівняно з лаб. 4
+## Як це працює
 
-| Було (лаб. 4) | Стало (лаб. 5) |
-|---|---|
-| `BooksServlet`, `BooksApiServlet` (`extends HttpServlet`) | `BooksController`, `CommentsController`, `BooksApiController` (`@RestController`), `HomeController` (`@Controller`) |
-| `ServletRegistrationBean` у `ServletConfig` | маршрути `@RequestMapping`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping` |
-| `req.getParameter()`, ручний розбір `getPathInfo()` | `@RequestParam`, `@PathVariable`, `@RequestBody` |
-| `om.writeValue(resp.getWriter(), ...)` | об'єкт або `ResponseEntity`, JSON робить Jackson |
-| `ErrorFilter` | `@RestControllerAdvice` + `@ExceptionHandler` |
-| JSP-сторінки | JSON-відповіді |
-| вимкнені `WebMvcAutoConfiguration`, `DispatcherServletAutoConfiguration` | `WebConfig` з `@EnableWebMvc`, `DispatcherServlet` реєструється автоматично на `/` |
-| пакування `war` | пакування `jar` |
+```
+браузер -> DispatcherServlet -> @Controller (кладе дані в Model, повертає "books")
+        -> Thymeleaf знаходить templates/books.html, підставляє дані і тексти #{...}
+        -> браузер отримує готовий HTML
+```
 
-У `core` додано перевірку ідентифікаторів (id > 0) і оновлення книги, у `persistence` – `JdbcBookRepository.update`.
+## Сторінки
 
-## Конфігурація MVC
+| Адреса | Шаблон | Що показує |
+|---|---|---|
+| `GET /` | – | перенаправлення на `/books` |
+| `GET /books?q=&page=&size=&sort=` | `books.html` | список книг (`th:each`), пошук, сортування, сторінки; «Немає книг» (`th:if` / `th:unless`) |
+| `GET /books/add` | `book-form.html` | форма, прив'язана до `BookForm` (`th:object`, `th:field`) |
+| `POST /books/add` | `book-form.html` або `redirect:/books` | помилки біля полів (`th:errors`) або повідомлення «Книгу додано» |
+| `GET /books/{id}` | `book-comments.html` | книга, відгуки, форма відгуку, кнопки видалення |
+| `POST /books/{id}/comments` | redirect | додати відгук |
+| `POST /books/{id}/comments/{commentId}/delete` | redirect | видалити відгук (лише протягом 24 год) |
+| помилка | `error.html` | 400 / 404 / 405 / 409 / 500 з перекладеним текстом |
 
-`sumdu.edu.ua.config.WebConfig` (`@Configuration`, `@EnableWebMvc`, `implements WebMvcConfigurer`):
-- реєструє `RequestLoggingInterceptor`, який логує кожен запит і метод контролера;
-- підключає `ObjectMapper` від Spring Boot до JSON-конвертера (з `@EnableWebMvc` Boot не налаштовує MVC сам).
+Спільні частини – у `templates/fragments/header.html`: фрагменти `head(title)`, `header`
+(назва, навігація, перемикач мов) і `footer`. Підключення: `th:replace="~{fragments/header :: header}"`.
 
-Після старту `StartupReport` пише в лог, де зареєстровано `DispatcherServlet`, хто вмикає `@EnableWebMvc`,
-усі маршрути і біни проєкту.
+REST API з лабораторної 5 лишилось під `/api` (`BooksApiController`, `CommentsApiController`), помилки там у JSON.
 
-## HTTP
+## Локалізація
 
-| Метод | Адреса | Опис | Успіх |
-|---|---|---|---|
-| GET | `/` | перенаправлення на `/books` | 302 |
-| GET | `/books?q=&page=&size=&sort=` | список книг у JSON | 200 |
-| GET | `/books/{id}` | книга разом з відгуками | 200 |
-| POST | `/comments` `{"bookId","author","text"}` | додати відгук | 201 |
-| GET | `/books/{bookId}/comments` | відгуки до книги | 200 |
-| DELETE | `/books/{bookId}/comments/{commentId}` | видалити відгук (лише протягом 24 год) | 204 |
-| GET | `/api/books`, `/api/books/{id}` | REST API каталогу | 200 |
-| POST | `/api/books` `{"title","author","pubYear"}` | створити книгу | 201 + `Location` |
-| PUT | `/api/books/{id}` | оновити книгу | 200 |
+Файли `messages.properties` (українська, за замовчуванням), `messages_en.properties`, `messages_fr.properties`
+(UTF-8). У шаблонах: `th:text="#{title.books}"`.
 
-Помилки – JSON `{"timestamp","status","error","message","path"}`:
-400 (валідація, нечислові параметри, некоректний JSON), 404, 405, 409 (відгук старший за 24 год), 415, 500.
+Мова визначається так (`LanguageConfig`):
+1. параметр `?lang=en` (перемикач UA / EN / FR у шапці) – запам'ятовується в cookie `lang`;
+2. cookie `lang`;
+3. мова браузера (`Accept-Language`), якщо підтримується;
+4. інакше українська.
 
-Готові запити: `requests.http`.
+## Що змінилося порівняно з лаб. 5
+
+- `BooksController`, `CommentsController`: `@RestController` → `@Controller`, повертають імена шаблонів, дані через `Model`.
+- Форми: `BookForm`, `CommentForm` + `@ModelAttribute` + `BindingResult` (перевірка полів).
+- `ViewExceptionHandler` (`@ControllerAdvice`) – HTML-сторінка помилок; `ApiExceptionHandler` – JSON лише для REST.
+- `@EnableWebMvc` прибрано з `WebConfig`: він сам оголошує бін `localeResolver`, через що власний
+  `LocaleResolver` для локалізації зареєструвати неможливо. MVC тепер налаштовує Spring Boot.
+- `core` і `persistence` без змін.
 
 ## Версії
 
@@ -52,26 +56,24 @@
 |---|---|
 | JDK | 27 (код компілюється з `release` = 21, `-parameters`) |
 | Maven | 3.9.16 (вбудований в IntelliJ IDEA) |
-| Spring Boot | 3.3.4 (BOM у кореневому `pom.xml`) |
+| Spring Boot | 3.3.4 |
+| Thymeleaf | 3.1 (`spring-boot-starter-thymeleaf`) |
 | H2 | 2.2.224 |
-| JUnit / ArchUnit | 5.10.3 / 1.3.0 |
 
-## Збірка і запуск
+## Запуск
 
 ```bash
-mvn clean install            # збірка і 32 тести
+mvn clean install            # збірка і 37 тестів
 mvn -pl web spring-boot:run  # http://localhost:8080/books
 ```
 
 В IntelliJ: `web/src/main/java/sumdu/edu/ua/web/AppInit.java` → зелена стрілка біля `main`.
 
-База: `jdbc:h2:file:./data/guest;AUTO_SERVER=TRUE`, файл `./data/guest.mv.db` відносно робочої папки запуску.
-
 ## Тести
 
 | Модуль | Тест | Що перевіряє |
 |---|---|---|
-| core | `BookServiceTest`, `CommentServiceTest`, `CoreArchitectureTest` | валідація id, оновлення книги, правило 24 год, архітектура |
-| persistence | `PersistenceArchitectureTest` | репозиторії лише у persistence і реалізують порти |
-| web | `SpringMvcTest` (`@SpringBootTest`) | `DispatcherServlet` на `/`, `@EnableWebMvc`, контролери, JSON, CRUD, помилки |
-| web | `WebArchitectureTest` | сервлетів немає, контролери у `web.controller`, web не залежить від persistence, core без Spring |
+| core | `BookServiceTest`, `CommentServiceTest`, `CoreArchitectureTest` | бізнес-правила і архітектура |
+| persistence | `PersistenceArchitectureTest` | репозиторії реалізують порти |
+| web | `ThymeleafTest` (MockMvc) | імена шаблонів і модель, `th:each`, «Немає книг», форма і помилки полів, додавання книги і відгуків, мови (`?lang`, cookie, `Accept-Language`), сторінка помилки, REST API |
+| web | `WebArchitectureTest` | контролери у `web.controller`, web не залежить від persistence, core без Spring |

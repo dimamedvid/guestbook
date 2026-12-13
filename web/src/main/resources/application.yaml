@@ -5,6 +5,18 @@ spring:
     name: book-catalog
   main:
     web-application-type: servlet
+  # Thymeleaf: шаблони в src/main/resources/templates/*.html
+  thymeleaf:
+    cache: false          # зміни в шаблонах видно без перезапуску (для розробки)
+    encoding: UTF-8
+    mode: HTML
+    servlet:
+      content-type: text/html
+  # Файли перекладів messages*.properties (сам бін MessageSource налаштовано в LanguageConfig)
+  messages:
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
 
 server:
   port: 8080
@@ -12,6 +24,9 @@ server:
     encoding:
       charset: UTF-8
       force: true
+    # сесія (для flash-повідомлень після redirect) лише через cookie, без ";jsessionid=" в адресі
+    session:
+      tracking-modes: cookie
 
 # Власні параметри – бін CatalogProperties
 catalog:

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+
+<head th:replace="~{fragments/header :: head(#{title.books})}"></head>
+
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+
+<main>
+  <h1 th:text="#{title.books}">Каталог книг</h1>
+
+  <!-- повідомлення після додавання книги (flash-атрибут після redirect) -->
+  <p class="flash" th:if="${flash}" th:text="#{__${flash}__(${flashArg})}">Книгу додано.</p>
+
+  <!-- пошук, сортування і розмір сторінки: звичайна GET-форма -->
+  <form class="inline-search" th:action="@{/books}" method="get">
+    <input type="text" name="q" th:value="${q}" th:placeholder="#{label.searchPlaceholder}">
+    <select name="sort">
+      <option value="title"    th:selected="${sort == 'title'}"    th:text="#{sort.title}">Назва (А–Я)</option>
+      <option value="-title"   th:selected="${sort == '-title'}"   th:text="#{sort.titleDesc}">Назва (Я–А)</option>
+      <option value="author"   th:selected="${sort == 'author'}"   th:text="#{sort.author}">Автор (А–Я)</option>
+      <option value="pubYear"  th:selected="${sort == 'pubYear'}"  th:text="#{sort.yearAsc}">Рік (старі спочатку)</option>
+      <option value="-pubYear" th:selected="${sort == '-pubYear'}" th:text="#{sort.yearDesc}">Рік (нові спочатку)</option>
+    </select>
+    <select name="size">
+      <option th:each="s : ${ {5, 10, 20} }" th:value="${s}" th:selected="${s == size}"
+              th:text="#{label.perPage(${s})}">10 на сторінці</option>
+    </select>
+    <button type="submit" th:text="#{label.search}">Шукати</button>
+  </form>
+
+  <p class="muted" th:text="#{label.found(${result.total})}">Знайдено: 12</p>
+
+  <!-- умовні елементи: якщо книг немає – повідомлення, інакше список -->
+  <p class="empty" th:if="${#lists.isEmpty(result.items)}" th:text="#{label.noBooks}">Немає книг</p>
+
+  <ul class="books" th:unless="${#lists.isEmpty(result.items)}">
+    <li th:each="book : ${result.items}">
+      <a th:href="@{/books/{id}(id=${book.id})}" th:text="${book.title}">Кобзар</a>
+      <span class="muted">– <span th:text="${book.author}">Тарас Шевченко</span>
+        (<span th:text="${book.pubYear}">1840</span>)</span>
+    </li>
+  </ul>
+
+  <!-- пагінація: посилання зберігають пошук, сортування і розмір сторінки -->
+  <nav class="pager" th:if="${result.totalPages > 1}">
+    <a th:if="${result.hasPrevious}" th:href="@{/books(q=${q},sort=${sort},size=${size},page=${result.page - 1})}"
+       th:text="#{page.prev}">← Попередня</a>
+    <span th:text="#{page.info(${result.page + 1}, ${result.totalPages})}">Сторінка 1 з 2</span>
+    <a th:if="${result.hasNext}" th:href="@{/books(q=${q},sort=${sort},size=${size},page=${result.page + 1})}"
+       th:text="#{page.next}">Наступна →</a>
+  </nav>
+
+  <p><a class="button" th:href="@{/books/add}" th:text="#{nav.addBook}">Додати книгу</a></p>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+</body>
+</html>

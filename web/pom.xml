@@ -12,7 +12,7 @@
   </parent>
 
   <artifactId>web</artifactId>
-  <!-- Без JSP (MVC без шару View) застосунок збирається у звичайний виконуваний jar -->
+  <!-- Шаблони Thymeleaf лежать у classpath, тому застосунок збирається у звичайний виконуваний jar -->
   <packaging>jar</packaging>
   <name>web</name>
 
@@ -34,6 +34,11 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <!-- Thymeleaf: серверний шаблонізатор, генерує HTML з шаблонів у src/main/resources/templates -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-thymeleaf</artifactId>
     </dependency>
     <!-- Jackson: автоматичне перетворення об'єктів у JSON (входить у starter-web, вказано явно як у методичці) -->
     <dependency>

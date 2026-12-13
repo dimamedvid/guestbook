@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+
+<head th:replace="~{fragments/header :: head(#{title.error})}"></head>
+
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+
+<main>
+  <h1><span th:text="${status}">404</span> – <span th:text="#{error.status.__${status}__}">Сторінку не знайдено</span></h1>
+  <p class="muted" th:if="${detail}" th:text="${detail}">Book 999 not found</p>
+  <p><a class="button" th:href="@{/books}" th:text="#{error.back}">Повернутися до каталогу</a></p>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+</body>
+</html>

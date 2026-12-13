@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+
+<head th:replace="~{fragments/header :: head(#{title.addBook})}"></head>
+
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+
+<main>
+  <h1 th:text="#{title.addBook}">Нова книга</h1>
+
+  <!-- Form binding: th:object задає об'єкт форми з моделі (BookForm),
+       th:field="*{title}" – ім'я, значення і id поля беруться з цього об'єкта -->
+  <form class="form" th:action="@{/books/add}" th:object="${bookForm}" method="post">
+
+    <!-- загальні помилки (правила з core, наприклад рік у майбутньому) -->
+    <div class="errors" th:if="${#fields.hasGlobalErrors()}">
+      <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Помилка</p>
+    </div>
+
+    <label>
+      <span th:text="#{label.title}">Назва</span>
+      <input type="text" th:field="*{title}" th:errorclass="invalid" maxlength="255">
+      <span class="field-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}">Поле обовʼязкове</span>
+    </label>
+
+    <label>
+      <span th:text="#{label.author}">Автор</span>
+      <input type="text" th:field="*{author}" th:errorclass="invalid" maxlength="255">
+      <span class="field-error" th:if="${#fields.hasErrors('author')}" th:errors="*{author}">Поле обовʼязкове</span>
+    </label>
+
+    <label>
+      <span th:text="#{label.year}">Рік видання</span>
+      <input type="number" th:field="*{pubYear}" th:errorclass="invalid">
+      <span class="field-error" th:if="${#fields.hasErrors('pubYear')}" th:errors="*{pubYear}">Введіть число</span>
+    </label>
+
+    <p>
+      <button type="submit" th:text="#{form.add}">Додати</button>
+      <a th:href="@{/books}" th:text="#{form.cancel}">Скасувати</a>
+    </p>
+  </form>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+</body>
+</html>

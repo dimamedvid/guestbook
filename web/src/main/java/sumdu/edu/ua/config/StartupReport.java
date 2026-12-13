@@ -10,13 +10,14 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletRegistrationBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.servlet.LocaleResolver;
+import org.springframework.web.servlet.ViewResolver;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
  * Після старту виводить у лог:
  * параметри застосунку (@Value з application.yaml), де зареєстровано DispatcherServlet,
- * який клас вмикає @EnableWebMvc, усі маршрути контролерів і контролери проєкту.
+ * який LocaleResolver і які ViewResolver працюють (Thymeleaf), усі маршрути і біни проєкту.
  */
 @Component
 public class StartupReport implements ApplicationRunner {
@@ -40,7 +41,8 @@ public class StartupReport implements ApplicationRunner {
 
     var dispatcher = context.getBean(DispatcherServletRegistrationBean.class);
     log.info("DispatcherServlet registered automatically at '{}'", dispatcher.getPath());
-    log.info("@EnableWebMvc on: {}", context.getBeansWithAnnotation(EnableWebMvc.class).keySet());
+    log.info("LocaleResolver: {}", context.getBean("localeResolver", LocaleResolver.class).getClass().getSimpleName());
+    log.info("View resolvers: {}", context.getBeansOfType(ViewResolver.class).keySet());
 
     log.info("Request mappings:");
     context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class)
