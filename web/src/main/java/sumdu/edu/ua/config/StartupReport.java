@@ -1,18 +1,22 @@
 package sumdu.edu.ua.config;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletRegistrationBean;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
- * Після старту виводить у лог параметри застосунку (@Value з application.yaml)
- * і список бінів проєкту, щоб перевірити, що всі вони створені.
+ * Після старту виводить у лог:
+ * параметри застосунку (@Value з application.yaml), де зареєстровано DispatcherServlet,
+ * який клас вмикає @EnableWebMvc, усі маршрути контролерів і контролери проєкту.
  */
 @Component
 public class StartupReport implements ApplicationRunner {
@@ -33,19 +37,25 @@ public class StartupReport implements ApplicationRunner {
   @Override
   public void run(ApplicationArguments args) {
     log.info("Application '{}' started at http://localhost:{}/books", appName, port);
+
+    var dispatcher = context.getBean(DispatcherServletRegistrationBean.class);
+    log.info("DispatcherServlet registered automatically at '{}'", dispatcher.getPath());
+    log.info("@EnableWebMvc on: {}", context.getBeansWithAnnotation(EnableWebMvc.class).keySet());
+
+    log.info("Request mappings:");
+    context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class)
+        .getHandlerMethods().entrySet().stream()
+        .sorted(Comparator.comparing(e -> e.getKey().toString()))
+        .forEach(e -> log.info("  {} -> {}.{}()", e.getKey(),
+            e.getValue().getBeanType().getSimpleName(), e.getValue().getMethod().getName()));
+
     log.info("Project beans in the Spring context:");
-    var factory = ((ConfigurableApplicationContext) context).getBeanFactory();
     Arrays.stream(context.getBeanDefinitionNames())
         .sorted()
         .forEach(name -> {
           Class<?> type = context.getType(name);
-          // біни з @Bean-методів наших конфігурацій (наприклад Clock) мають чужий тип, але наш factory-клас
-          String factoryBean = factory.getBeanDefinition(name).getFactoryBeanName();
-          boolean ours = type != null && type.getName().startsWith("sumdu.edu.ua");
-          boolean fromOurConfig = factoryBean != null && factoryBean.endsWith("Config");
-          if (ours || fromOurConfig) {
-            log.info("  {} -> {}{}", name, type == null ? "?" : type.getName(),
-                fromOurConfig ? "  (@Bean in " + factoryBean + ")" : "");
+          if (type != null && type.getName().startsWith("sumdu.edu.ua")) {
+            log.info("  {} -> {}", name, type.getName());
           }
         });
   }

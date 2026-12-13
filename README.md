@@ -1,102 +1,77 @@
-# Лабораторна робота 4: Spring Core & Boot
+# Лабораторна робота 5: Spring MVC
 
-Курс «Сучасні фреймворки програмування». Каталог книг з відгуками з лабораторної 2 (сервлети + JSP),
-переведений на Spring Boot: IoC-контейнер створює і зв'язує всі об'єкти, вбудований Tomcat
-замінює `web.xml` і `jetty:run`, параметри задаються в `application.yaml`.
+Курс «Сучасні фреймворки програмування». Каталог книг з відгуками з лабораторної 4 (Spring Boot),
+у якому сервлети замінено на контролери Spring MVC. Застосунок повертає JSON (MVC без шару View).
 
-## Що змінилося порівняно з лаб. 2
+## Що змінилося порівняно з лаб. 4
 
-| Було (лаб. 2) | Стало (лаб. 4) |
+| Було (лаб. 4) | Стало (лаб. 5) |
 |---|---|
-| `web.xml`: listener, сервлети, фільтр | `ServletConfig` (`@Configuration` + `@Bean ServletRegistrationBean` / `FilterRegistrationBean`) |
-| `Beans` – ручне створення об'єктів (`new JdbcBookRepository()`) | IoC-контейнер Spring: сканування компонентів і `@Bean`-методи |
-| `AppInit implements ServletContextListener` | `AppInit` з `@SpringBootApplication` і `main()` |
-| `mvn jetty:run` | `main()` або `mvn -pl web spring-boot:run` (вбудований Tomcat) |
-| константи в коді | `application.yaml`: назва, порт, власні параметри `catalog.*` |
+| `BooksServlet`, `BooksApiServlet` (`extends HttpServlet`) | `BooksController`, `CommentsController`, `BooksApiController` (`@RestController`), `HomeController` (`@Controller`) |
+| `ServletRegistrationBean` у `ServletConfig` | маршрути `@RequestMapping`, `@GetMapping`, `@PostMapping`, `@PutMapping`, `@DeleteMapping` |
+| `req.getParameter()`, ручний розбір `getPathInfo()` | `@RequestParam`, `@PathVariable`, `@RequestBody` |
+| `om.writeValue(resp.getWriter(), ...)` | об'єкт або `ResponseEntity`, JSON робить Jackson |
+| `ErrorFilter` | `@RestControllerAdvice` + `@ExceptionHandler` |
+| JSP-сторінки | JSON-відповіді |
+| вимкнені `WebMvcAutoConfiguration`, `DispatcherServletAutoConfiguration` | `WebConfig` з `@EnableWebMvc`, `DispatcherServlet` реєструється автоматично на `/` |
+| пакування `war` | пакування `jar` |
 
-Модуль `core` не змінився і не залежить від Spring (перевіряє ArchUnit).
+У `core` додано перевірку ідентифікаторів (id > 0) і оновлення книги, у `persistence` – `JdbcBookRepository.update`.
 
-## Біни
+## Конфігурація MVC
 
-| Бін | Як створюється | Модуль |
-|---|---|---|
-| `JdbcBookRepository`, `JdbcCommentRepository` | `@Repository` | persistence |
-| `SchemaInitializer` (`@PostConstruct` / `@PreDestroy`) | `@Component` | persistence |
-| `BookService`, `CommentService` | `@Bean` у `CoreConfig` (core без Spring) | core → web |
-| `Clock` – кастомний бін для правила 24 годин | `@Bean` у `CoreConfig` | web |
-| `BookPageService` | `@Service` | web |
-| `BooksServlet`, `BooksApiServlet` | `@Component` + `ServletRegistrationBean` | web |
-| `ErrorFilter` | `FilterRegistrationBean` | web |
-| `CatalogProperties` (`catalog.*`) | `@ConfigurationProperties` | web |
-| `StartupReport` (лог бінів після старту), `TomcatCustomizer` | `@Component` | web |
+`sumdu.edu.ua.config.WebConfig` (`@Configuration`, `@EnableWebMvc`, `implements WebMvcConfigurer`):
+- реєструє `RequestLoggingInterceptor`, який логує кожен запит і метод контролера;
+- підключає `ObjectMapper` від Spring Boot до JSON-конвертера (з `@EnableWebMvc` Boot не налаштовує MVC сам).
 
-### Ін'єкція залежностей
+Після старту `StartupReport` пише в лог, де зареєстровано `DispatcherServlet`, хто вмикає `@EnableWebMvc`,
+усі маршрути і біни проєкту.
 
-- **через конструктор** – усі обов'язкові залежності: `CommentService(CommentRepositoryPort, CatalogRepositoryPort, Clock)`,
-  `BooksServlet(BookService, CommentService, BookPageService)`, `BookPageService(...)`;
-- **через поле** – `@Autowired private CatalogProperties catalog;` у `BooksServlet`;
-- **через `@Value`** – `StartupReport` отримує `spring.application.name` і `server.port`.
+## HTTP
 
-## application.yaml
+| Метод | Адреса | Опис | Успіх |
+|---|---|---|---|
+| GET | `/` | перенаправлення на `/books` | 302 |
+| GET | `/books?q=&page=&size=&sort=` | список книг у JSON | 200 |
+| GET | `/books/{id}` | книга разом з відгуками | 200 |
+| POST | `/comments` `{"bookId","author","text"}` | додати відгук | 201 |
+| GET | `/books/{bookId}/comments` | відгуки до книги | 200 |
+| DELETE | `/books/{bookId}/comments/{commentId}` | видалити відгук (лише протягом 24 год) | 204 |
+| GET | `/api/books`, `/api/books/{id}` | REST API каталогу | 200 |
+| POST | `/api/books` `{"title","author","pubYear"}` | створити книгу | 201 + `Location` |
+| PUT | `/api/books/{id}` | оновити книгу | 200 |
 
-```yaml
-spring.application.name: book-catalog
-server.port: 8080
-catalog:
-  title: Каталог книг
-  default-page-size: 10
-  comments-page-size: 50
-```
+Помилки – JSON `{"timestamp","status","error","message","path"}`:
+400 (валідація, нечислові параметри, некоректний JSON), 404, 405, 409 (відгук старший за 24 год), 415, 500.
 
-Spring MVC не використовується (HTTP обробляють власні сервлети), тому вимкнено
-`WebMvcAutoConfiguration`, `DispatcherServletAutoConfiguration` і `ErrorMvcAutoConfiguration`,
-а для `/` увімкнено стандартний сервлет Tomcat (`server.servlet.register-default-servlet`).
+Готові запити: `requests.http`.
 
 ## Версії
 
 | Інструмент | Версія |
 |---|---|
-| JDK | 27 (код компілюється з `release` = 21) |
+| JDK | 27 (код компілюється з `release` = 21, `-parameters`) |
 | Maven | 3.9.16 (вбудований в IntelliJ IDEA) |
-| Spring Boot | 3.3.4 (BOM `spring-boot-dependencies` у кореневому `pom.xml`) |
-| Tomcat (вбудований) | 10.1.30 |
-| JSTL | 3.0 |
+| Spring Boot | 3.3.4 (BOM у кореневому `pom.xml`) |
 | H2 | 2.2.224 |
 | JUnit / ArchUnit | 5.10.3 / 1.3.0 |
 
 ## Збірка і запуск
 
 ```bash
-mvn clean install            # збірка всіх модулів і тести
-mvn -pl web spring-boot:run  # запуск на http://localhost:8080/books
+mvn clean install            # збірка і 32 тести
+mvn -pl web spring-boot:run  # http://localhost:8080/books
 ```
 
-В IntelliJ: відкрийте `web/src/main/java/sumdu/edu/ua/web/AppInit.java` і натисніть зелену стрілку біля `main`.
+В IntelliJ: `web/src/main/java/sumdu/edu/ua/web/AppInit.java` → зелена стрілка біля `main`.
 
-Після старту в лозі видно список бінів проєкту (`StartupReport`) і `SchemaInitializer @PostConstruct`.
-
-## HTTP
-
-| Метод | Адреса | Опис |
-|---|---|---|
-| GET | `/` | перенаправлення на `/books` |
-| GET | `/books?q=&page=&size=&sort=` | каталог (HTML) |
-| GET | `/books/{id}` | сторінка книги з відгуками |
-| POST | `/books/{id}/comments` | додати відгук (форма) |
-| DELETE | `/books/{id}/comments/{commentId}` | видалити відгук (204; 409 після 24 год) |
-| GET / POST | `/api/books` | JSON-API каталогу |
-
-Помилки – JSON `{"timestamp","status","error","message","path"}` з кодами 400 / 404 / 405 / 409 / 500.
-
-## База даних
-
-`jdbc:h2:file:./data/guest;AUTO_SERVER=TRUE`, файл `./data/guest.mv.db` відносно робочої папки запуску.
+База: `jdbc:h2:file:./data/guest;AUTO_SERVER=TRUE`, файл `./data/guest.mv.db` відносно робочої папки запуску.
 
 ## Тести
 
 | Модуль | Тест | Що перевіряє |
 |---|---|---|
-| core | `CoreArchitectureTest`, `CommentServiceTest` | архітектура core; правило 24 годин |
+| core | `BookServiceTest`, `CommentServiceTest`, `CoreArchitectureTest` | валідація id, оновлення книги, правило 24 год, архітектура |
 | persistence | `PersistenceArchitectureTest` | репозиторії лише у persistence і реалізують порти |
-| web | `WebArchitectureTest` | web не залежить від persistence і JDBC; core без Spring |
-| web | `SpringContextTest` (`@SpringBootTest`) | біни створено і зв'язано (конструктор, поле, кастомний `Clock`), сервлети зареєстровано, параметри з `application.yaml`, HTTP-відповіді |
+| web | `SpringMvcTest` (`@SpringBootTest`) | `DispatcherServlet` на `/`, `@EnableWebMvc`, контролери, JSON, CRUD, помилки |
+| web | `WebArchitectureTest` | сервлетів немає, контролери у `web.controller`, web не залежить від persistence, core без Spring |

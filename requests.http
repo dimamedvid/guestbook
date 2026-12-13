@@ -1,0 +1,72 @@
+### Лабораторна 5: перевірка Spring MVC (IntelliJ HTTP Client / REST Client у VS Code)
+### Спочатку запустіть AppInit
+
+### 1. Список книг у JSON
+GET http://localhost:8080/books
+
+### Пошук, сортування, пагінація
+GET http://localhost:8080/books?q=java&sort=-pubYear&page=0&size=5
+
+### 2. Книга разом з відгуками
+GET http://localhost:8080/books/1
+
+### 3. Додати відгук (201)
+POST http://localhost:8080/comments
+Content-Type: application/json
+
+{
+  "bookId": 1,
+  "author": "Student",
+  "text": "Interesting book"
+}
+
+### Відгуки до книги
+GET http://localhost:8080/books/1/comments
+
+### Видалити відгук (204; 409, якщо старший за 24 год). Підставте id з відповіді POST
+DELETE http://localhost:8080/books/1/comments/2
+
+### CRUD книг: створити (201 + Location)
+POST http://localhost:8080/api/books
+Content-Type: application/json
+
+{
+  "title": "Енеїда",
+  "author": "Іван Котляревський",
+  "pubYear": 1798
+}
+
+### CRUD книг: прочитати
+GET http://localhost:8080/api/books/1
+
+### CRUD книг: оновити (підставте id створеної книги)
+PUT http://localhost:8080/api/books/13
+Content-Type: application/json
+
+{
+  "title": "Енеїда (1798)",
+  "author": "Іван Котляревський",
+  "pubYear": 1798
+}
+
+### Помилка 404: книги немає
+GET http://localhost:8080/books/999
+
+### Помилка 400: id не число
+GET http://localhost:8080/books/abc
+
+### Помилка 400: порожній автор
+POST http://localhost:8080/comments
+Content-Type: application/json
+
+{
+  "bookId": 1,
+  "author": " ",
+  "text": "x"
+}
+
+### Помилка 405: метод не підтримується
+PUT http://localhost:8080/books
+
+### Помилка 404: немає такої адреси
+GET http://localhost:8080/nope

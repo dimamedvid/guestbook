@@ -12,12 +12,12 @@
   </parent>
 
   <artifactId>web</artifactId>
-  <packaging>war</packaging>
+  <!-- Без JSP (MVC без шару View) застосунок збирається у звичайний виконуваний jar -->
+  <packaging>jar</packaging>
   <name>web</name>
 
   <!-- Версії Spring Boot, Tomcat, Jackson, Logback задає BOM spring-boot-dependencies (кореневий pom.xml) -->
   <dependencies>
-    <!-- web працює через сервіси й порти з core -->
     <dependency>
       <groupId>sumdu.edu.ua</groupId>
       <artifactId>core</artifactId>
@@ -30,35 +30,23 @@
       <version>${project.version}</version>
     </dependency>
 
-    <!-- Основні залежності Spring Boot: IoC-контейнер, автоконфігурація, логування -->
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter</artifactId>
-    </dependency>
-    <!-- Веб-стартер із вбудованим Tomcat -->
+    <!-- Spring MVC: DispatcherServlet, контролери, вбудований Tomcat -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
-
-    <!-- Підтримка JSP у вбудованому Tomcat -->
+    <!-- Jackson: автоматичне перетворення об'єктів у JSON (входить у starter-web, вказано явно як у методичці) -->
     <dependency>
-      <groupId>org.apache.tomcat.embed</groupId>
-      <artifactId>tomcat-embed-jasper</artifactId>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
     </dependency>
-    <!-- JSTL 3.0 для JSP-сторінок (Jakarta EE 10) -->
+    <!-- Instant (createdAt) у JSON як рядок ISO-8601 -->
     <dependency>
-      <groupId>jakarta.servlet.jsp.jstl</groupId>
-      <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
-      <version>3.0.0</version>
-    </dependency>
-    <dependency>
-      <groupId>org.glassfish.web</groupId>
-      <artifactId>jakarta.servlet.jsp.jstl</artifactId>
-      <version>3.0.1</version>
+      <groupId>com.fasterxml.jackson.datatype</groupId>
+      <artifactId>jackson-datatype-jsr310</artifactId>
     </dependency>
 
-    <!-- Тести Spring-контексту: @SpringBootTest, TestRestTemplate, AssertJ -->
+    <!-- Тести: @SpringBootTest, MockMvc, AssertJ -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
@@ -68,17 +56,7 @@
 
   <build>
     <plugins>
-      <!-- WAR без web.xml: його замінила конфігурація Spring -->
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-war-plugin</artifactId>
-        <version>3.4.0</version>
-        <configuration>
-          <failOnMissingWebXml>false</failOnMissingWebXml>
-        </configuration>
-      </plugin>
-
-      <!-- mvn -pl web spring-boot:run; також пакує виконуваний WAR -->
+      <!-- mvn -pl web spring-boot:run; також пакує виконуваний jar -->
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>

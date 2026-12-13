@@ -5,21 +5,10 @@ spring:
     name: book-catalog
   main:
     web-application-type: servlet
-  # Spring MVC не використовуємо: HTTP обробляють власні сервлети (як у лаб. 2).
-  # Вимикаємо MVC, його DispatcherServlet (інакше він займає "/" замість стандартного сервлета Tomcat)
-  # і сторінки помилок MVC (помилки в JSON формує власний ErrorFilter).
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration
-      - org.springframework.boot.autoconfigure.web.servlet.DispatcherServletAutoConfiguration
-      - org.springframework.boot.autoconfigure.web.servlet.error.ErrorMvcAutoConfiguration
 
 server:
   port: 8080
   servlet:
-    # стандартний сервлет Tomcat для "/" (welcome-файл index.jsp, 404 через ErrorFilter);
-    # Spring Boot вимикає його за замовчуванням, бо зазвичай "/" займає DispatcherServlet
-    register-default-servlet: true
     encoding:
       charset: UTF-8
       force: true

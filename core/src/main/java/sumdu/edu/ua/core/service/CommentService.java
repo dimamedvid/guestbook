@@ -36,6 +36,7 @@ public class CommentService {
   }
 
   public Comment add(long bookId, String author, String text) {
+    BookService.requireId(bookId, "bookId");
     requireBook(bookId);
     String a = BookService.requireText(author, "author", MAX_AUTHOR);
     String t = BookService.requireText(text, "text", MAX_TEXT);
@@ -43,6 +44,7 @@ public class CommentService {
   }
 
   public Page<Comment> list(long bookId, int page, int size) {
+    BookService.requireId(bookId, "bookId");
     requireBook(bookId);
     if (page < 0 || size < 1 || size > BookService.MAX_PAGE_SIZE) {
       throw new ValidationException("invalid page or size");
@@ -55,6 +57,8 @@ public class CommentService {
    * тому правило неможливо обійти підробленим запитом.
    */
   public Comment delete(long bookId, long commentId) {
+    BookService.requireId(bookId, "bookId");
+    BookService.requireId(commentId, "commentId");
     Comment comment = comments.findById(bookId, commentId)
         .orElseThrow(() -> new NotFoundException(
             "Comment " + commentId + " for book " + bookId + " not found"));

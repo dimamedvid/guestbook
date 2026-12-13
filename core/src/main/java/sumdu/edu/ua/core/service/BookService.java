@@ -40,6 +40,7 @@ public class BookService {
   }
 
   public Book get(long id) {
+    requireId(id, "id");
     return repo.findById(id)
         .orElseThrow(() -> new NotFoundException("Book " + id + " not found"));
   }
@@ -47,11 +48,32 @@ public class BookService {
   public Book add(String title, String author, int pubYear) {
     String t = requireText(title, "title", 255);
     String a = requireText(author, "author", 255);
+    requireYear(pubYear);
+    return repo.add(t, a, pubYear);
+  }
+
+  /** Оновлює книгу (U у CRUD). Неіснуюча книга – 404, некоректні поля – 400. */
+  public Book update(long id, String title, String author, int pubYear) {
+    requireId(id, "id");
+    String t = requireText(title, "title", 255);
+    String a = requireText(author, "author", 255);
+    requireYear(pubYear);
+    return repo.update(id, t, a, pubYear)
+        .orElseThrow(() -> new NotFoundException("Book " + id + " not found"));
+  }
+
+  private static void requireYear(int pubYear) {
     int maxYear = Year.now().getValue() + 1;
     if (pubYear < 1 || pubYear > maxYear) {
       throw new ValidationException("pubYear must be between 1 and " + maxYear);
     }
-    return repo.add(t, a, pubYear);
+  }
+
+  /** Ідентифікатори в БД починаються з 1, тому 0 і від'ємні значення – помилка клієнта (400), а не 404. */
+  static void requireId(long id, String field) {
+    if (id < 1) {
+      throw new ValidationException(field + " must be a positive number");
+    }
   }
 
   static String requireText(String value, String field, int maxLength) {

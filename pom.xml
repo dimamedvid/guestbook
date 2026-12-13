@@ -68,6 +68,9 @@
           <version>3.13.0</version>
           <configuration>
             <release>${maven.compiler.release}</release>
+            <!-- імена параметрів методів у байткоді: Spring MVC за ними зв'язує
+                 @RequestParam / @PathVariable з параметрами запиту (зазвичай це вмикає spring-boot-starter-parent) -->
+            <parameters>true</parameters>
           </configuration>
         </plugin>
         <plugin>

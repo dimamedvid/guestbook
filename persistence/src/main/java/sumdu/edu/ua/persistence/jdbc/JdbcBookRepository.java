@@ -101,6 +101,20 @@ public class JdbcBookRepository implements CatalogRepositoryPort {
     }
   }
 
+  @Override
+  public Optional<Book> update(long id, String title, String author, int pubYear) {
+    try (var c = Db.get();
+         var ps = c.prepareStatement("update books set title = ?, author = ?, pub_year = ? where id = ?")) {
+      ps.setString(1, title);
+      ps.setString(2, author);
+      ps.setInt(3, pubYear);
+      ps.setLong(4, id);
+      return ps.executeUpdate() == 1 ? Optional.of(new Book(id, title, author, pubYear)) : Optional.empty();
+    } catch (SQLException e) {
+      throw new IllegalStateException("DB update book failed", e);
+    }
+  }
+
   private static int bindFilter(PreparedStatement ps, boolean filter, String q) throws SQLException {
     int i = 1;
     if (filter) {

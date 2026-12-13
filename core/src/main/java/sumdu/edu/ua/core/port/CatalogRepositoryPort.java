@@ -12,4 +12,7 @@ public interface CatalogRepositoryPort {
   Optional<Book> findById(long id);
 
   Book add(String title, String author, int pubYear);
+
+  /** Оновлює книгу; порожній результат, якщо книги з таким id немає. */
+  Optional<Book> update(long id, String title, String author, int pubYear);
 }

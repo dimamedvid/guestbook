@@ -57,6 +57,14 @@ class CommentServiceTest {
   }
 
   @Test
+  void rejectsNonPositiveIds() {
+    assertThrows(ValidationException.class, () -> service.delete(0, 1));
+    assertThrows(ValidationException.class, () -> service.delete(1, -5));
+    assertThrows(ValidationException.class, () -> service.add(-1, "Anna", "text"));
+    assertThrows(ValidationException.class, () -> service.list(0, 0, 10));
+  }
+
+  @Test
   void addValidatesFields() {
     assertThrows(ValidationException.class, () -> service.add(1, " ", "text"));
     assertThrows(ValidationException.class, () -> service.add(1, "a".repeat(65), "text"));
@@ -103,6 +111,11 @@ class CommentServiceTest {
 
     @Override
     public Book add(String title, String author, int pubYear) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Optional<Book> update(long id, String title, String author, int pubYear) {
       throw new UnsupportedOperationException();
     }
   }

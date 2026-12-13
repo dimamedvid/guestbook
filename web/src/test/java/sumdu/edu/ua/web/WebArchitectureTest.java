@@ -9,8 +9,10 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import jakarta.servlet.http.HttpServlet;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RestController;
 
-/** Архітектурні правила модуля web. */
+/** Архітектурні правила модуля web (версія на Spring MVC). */
 class WebArchitectureTest {
   private static JavaClasses classes;
 
@@ -41,10 +43,19 @@ class WebArchitectureTest {
   }
 
   @Test
-  void servletsShouldResideOnlyInWeb() {
+  void servletsAreReplacedByControllers() {
+    noClasses()
+        .should().beAssignableTo(HttpServlet.class)
+        .because("HTTP is handled by Spring MVC controllers through DispatcherServlet")
+        .check(classes);
+  }
+
+  @Test
+  void controllersResideInWebControllerPackage() {
     classes()
-        .that().haveSimpleNameEndingWith("Servlet").or().areAssignableTo(HttpServlet.class)
-        .should().resideInAPackage("..web..")
+        .that().areAnnotatedWith(RestController.class).or().areAnnotatedWith(Controller.class)
+        .should().resideInAPackage("..web.controller..")
+        .andShould().haveSimpleNameEndingWith("Controller")
         .check(classes);
   }
 
