@@ -18,6 +18,7 @@ import sumdu.edu.ua.core.exception.ValidationException;
 import sumdu.edu.ua.core.service.BookService;
 import sumdu.edu.ua.web.form.BookForm;
 import sumdu.edu.ua.web.form.CommentForm;
+import sumdu.edu.ua.web.mail.MailService;
 import sumdu.edu.ua.web.service.BookPageService;
 
 /**
@@ -25,7 +26,7 @@ import sumdu.edu.ua.web.service.BookPageService;
  * Spring передає Model у Thymeleaf, і той генерує HTML з templates/&lt;ім'я&gt;.html.
  *   GET  /books?q=&page=&size=&sort=   books.html          список книг
  *   GET  /books/add                     book-form.html      форма додавання
- *   POST /books/add                     redirect:/books     збереження (або форма з помилками)
+ *   POST /books/add                     redirect:/books     збереження + лист адміністратору (або форма з помилками)
  *   GET  /books/{id}                    book-comments.html  книга з відгуками
  */
 @Controller
@@ -36,11 +37,13 @@ public class BooksController {
   private final BookService books;
   private final BookPageService pages;
   private final CatalogProperties catalog;
+  private final MailService mail;
 
-  public BooksController(BookService books, BookPageService pages, CatalogProperties catalog) {
+  public BooksController(BookService books, BookPageService pages, CatalogProperties catalog, MailService mail) {
     this.books = books;
     this.pages = pages;
     this.catalog = catalog;
+    this.mail = mail;
   }
 
   @GetMapping
@@ -87,6 +90,14 @@ public class BooksController {
       log.info("Book created: id={}, title='{}'", saved.getId(), saved.getTitle());
       redirect.addFlashAttribute("flash", "flash.bookAdded");
       redirect.addFlashAttribute("flashArg", saved.getTitle());
+
+      // лист про нову книгу (FreeMarker + SMTP); помилка пошти не скасовує збереження книги
+      switch (mail.sendNewBookEmail(saved)) {
+        case SENT -> redirect.addFlashAttribute("flashMail", "flash.mailSent");
+        case NOT_CONFIGURED -> redirect.addFlashAttribute("flashMail", "flash.mailNotConfigured");
+        case FAILED -> redirect.addFlashAttribute("flashMail", "flash.mailFailed");
+      }
+      redirect.addFlashAttribute("flashMailArg", mail.recipient());
       return "redirect:/books";
     } catch (ValidationException e) {
       // правила з core (наприклад, рік у майбутньому або задовга назва)

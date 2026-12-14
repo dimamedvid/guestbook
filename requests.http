@@ -1,4 +1,4 @@
-### Лабораторна 6: HTML-сторінки краще відкривати в браузері.
+### Лабораторна 7: HTML-сторінки і лист краще відкривати в браузері.
 ### Тут – перевірка локалізації через Accept-Language і REST API, яке лишилось під /api.
 ### Спочатку запустіть AppInit
 
@@ -17,10 +17,13 @@ Accept-Language: fr-FR,fr;q=0.9
 GET http://localhost:8080/books?lang=en
 Accept-Language: fr-FR
 
+### Попередній перегляд листа про книгу (FreeMarker), відкрийте також у браузері
+GET http://localhost:8080/mail/preview/1
+
 ### Форма додавання книги
 GET http://localhost:8080/books/add
 
-### Відправлення форми (як з браузера): 302 на /books
+### Відправлення форми (як з браузера): 302 на /books і лист про нову книгу
 POST http://localhost:8080/books/add
 Content-Type: application/x-www-form-urlencoded
 

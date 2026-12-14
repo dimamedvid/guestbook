@@ -71,7 +71,9 @@ class ThymeleafTest {
     mvc.perform(post("/books/add").param("title", title).param("author", "Автор").param("pubYear", "2020"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/books"))
-        .andExpect(flash().attribute("flash", "flash.bookAdded"));
+        .andExpect(flash().attribute("flash", "flash.bookAdded"))
+        // без MAIL_USERNAME лист не надсилається, але книга зберігається
+        .andExpect(flash().attribute("flashMail", "flash.mailNotConfigured"));
 
     mvc.perform(get("/books").param("q", title))
         .andExpect(content().string(containsString(title)));

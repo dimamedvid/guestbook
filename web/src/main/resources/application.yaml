@@ -5,18 +5,40 @@ spring:
     name: book-catalog
   main:
     web-application-type: servlet
-  # Thymeleaf: шаблони в src/main/resources/templates/*.html
+  # Thymeleaf: веб-сторінки (src/main/resources/templates/*.html)
   thymeleaf:
-    cache: false          # зміни в шаблонах видно без перезапуску (для розробки)
+    cache: false
     encoding: UTF-8
     mode: HTML
     servlet:
       content-type: text/html
-  # Файли перекладів messages*.properties (сам бін MessageSource налаштовано в LanguageConfig)
+  # FreeMarker використовуємо лише для листів (власна конфігурація EmailFreemarkerConfig),
+  # тому вимикаємо його як шаблонізатор веб-сторінок, щоб він не конкурував з Thymeleaf
+  freemarker:
+    enabled: false
+    charset: UTF-8
   messages:
     basename: messages
     encoding: UTF-8
     fallback-to-system-locale: false
+
+  # SMTP. Логін і пароль НЕ пишемо у файл (він потрапляє в Git),
+  # а беремо зі змінних оточення: MAIL_USERNAME, MAIL_PASSWORD (App Password від Google).
+  # Для іншого сервісу (наприклад Mailtrap) можна змінити MAIL_HOST і MAIL_PORT.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.ssl.trust: ${MAIL_HOST:smtp.gmail.com}
+      # щоб недоступний SMTP не "вішав" додавання книги
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
 server:
   port: 8080
@@ -24,7 +46,6 @@ server:
     encoding:
       charset: UTF-8
       force: true
-    # сесія (для flash-повідомлень після redirect) лише через cookie, без ";jsessionid=" в адресі
     session:
       tracking-modes: cookie
 
@@ -33,3 +54,13 @@ catalog:
   title: Каталог книг
   default-page-size: 10
   comments-page-size: 50
+
+# Параметри листів – бін MailProperties
+app:
+  mail:
+    # кому надсилати лист про нову книгу; за замовчуванням – на ту ж пошту, з якої надсилаємо
+    to: ${MAIL_TO:${MAIL_USERNAME:}}
+    # адреса застосунку для кнопки "Переглянути книгу" у листі
+    base-url: http://localhost:8080
+    # логотип у листі: raw-URL файлу з GitHub (поштові клієнти завантажують картинку за посиланням)
+    logo-url: https://raw.githubusercontent.com/dimamedvid/guestbook/lab7-freemarker/web/src/main/resources/static/img/logo.png

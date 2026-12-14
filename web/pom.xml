@@ -40,6 +40,17 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-thymeleaf</artifactId>
     </dependency>
+    <!-- FreeMarker: шаблони HTML-листів (src/main/resources/mail-templates/*.ftl).
+         Веб-сторінки, як і раніше, генерує Thymeleaf -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-freemarker</artifactId>
+    </dependency>
+    <!-- JavaMailSender: надсилання листів через SMTP (Gmail) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
     <!-- Jackson: автоматичне перетворення об'єктів у JSON (входить у starter-web, вказано явно як у методичці) -->
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
@@ -55,6 +66,13 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Вбудований SMTP-сервер для тестів: лист реально надсилається і перевіряється без Gmail -->
+    <dependency>
+      <groupId>com.icegreen</groupId>
+      <artifactId>greenmail-junit5</artifactId>
+      <version>2.0.1</version>
       <scope>test</scope>
     </dependency>
   </dependencies>

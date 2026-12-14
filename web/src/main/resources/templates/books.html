@@ -11,6 +11,9 @@
 
   <!-- повідомлення після додавання книги (flash-атрибут після redirect) -->
   <p class="flash" th:if="${flash}" th:text="#{__${flash}__(${flashArg})}">Книгу додано.</p>
+  <!-- результат надсилання листа про нову книгу (лаб. 7) -->
+  <p class="flash" th:if="${flashMail}" th:classappend="${flashMail != 'flash.mailSent'} ? 'error'"
+     th:text="#{__${flashMail}__(${flashMailArg})}">Лист надіслано.</p>
 
   <!-- пошук, сортування і розмір сторінки: звичайна GET-форма -->
   <form class="inline-search" th:action="@{/books}" method="get">
