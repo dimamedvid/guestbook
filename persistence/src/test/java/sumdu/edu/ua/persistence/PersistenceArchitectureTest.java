@@ -3,13 +3,17 @@ package sumdu.edu.ua.persistence;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import jakarta.persistence.Entity;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-/** Архітектурні правила модуля persistence. */
+/** Архітектурні правила модуля persistence (версія на JPA). */
 class PersistenceArchitectureTest {
   private static JavaClasses classes;
 
@@ -29,12 +33,38 @@ class PersistenceArchitectureTest {
   }
 
   @Test
-  void repositoriesShouldImplementCorePorts() {
+  void repositoriesAreSpringDataInterfaces() {
     classes()
-        .that().resideInAPackage("..persistence..").and().haveSimpleNameEndingWith("Repository")
-        .should().implement(com.tngtech.archunit.base.DescribedPredicate.describe(
-            "a port from core",
-            (com.tngtech.archunit.core.domain.JavaClass c) -> c.getPackageName().endsWith(".core.port")))
+        .that().resideInAPackage("..persistence.repository..").and().haveSimpleNameEndingWith("Repository")
+        .should().beInterfaces()
+        .andShould().beAssignableTo(JpaRepository.class)
+        .check(classes);
+  }
+
+  @Test
+  void adaptersImplementCorePorts() {
+    classes()
+        .that().resideInAPackage("..persistence.adapter..").and().haveSimpleNameEndingWith("Adapter")
+        .should().implement(DescribedPredicate.describe(
+            "a port from core", (JavaClass c) -> c.getPackageName().endsWith(".core.port")))
+        .check(classes);
+  }
+
+  @Test
+  void entitiesResideInEntityPackage() {
+    classes()
+        .that().areAnnotatedWith(Entity.class)
+        .should().resideInAPackage("..persistence.entity..")
+        .andShould().haveSimpleNameEndingWith("Entity")
+        .check(classes);
+  }
+
+  @Test
+  void noJdbcInAnyModule() {
+    noClasses()
+        .should().dependOnClassesThat()
+        .resideInAnyPackage("java.sql..", "javax.sql..", "org.h2..")
+        .because("all data access goes through JPA/Hibernate and Spring Data")
         .check(classes);
   }
 
@@ -43,25 +73,16 @@ class PersistenceArchitectureTest {
     noClasses()
         .that().resideInAPackage("..persistence..")
         .should().dependOnClassesThat()
-        .resideInAnyPackage("..web..", "..config..", "jakarta.servlet..")
+        .resideInAnyPackage("..web..", "sumdu.edu.ua.config..", "jakarta.servlet..")
         .check(classes);
   }
 
   @Test
-  void coreShouldNotDependOnServletOrJdbc() {
+  void entitiesDoNotLeakOutOfPersistence() {
     noClasses()
-        .that().resideInAPackage("..core..")
+        .that().resideOutsideOfPackage("..persistence..")
         .should().dependOnClassesThat()
-        .resideInAnyPackage("jakarta.servlet..", "javax.servlet..", "java.sql..", "javax.sql..")
-        .check(classes);
-  }
-
-  @Test
-  void servletsShouldResideOnlyInWeb() {
-    classes()
-        .that().haveSimpleNameEndingWith("Servlet")
-        .should().resideInAPackage("..web..")
-        .allowEmptyShould(true)
+        .resideInAPackage("..persistence.entity..")
         .check(classes);
   }
 }

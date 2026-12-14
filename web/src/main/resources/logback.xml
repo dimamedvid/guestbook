@@ -8,6 +8,10 @@
   <logger name="sumdu.edu.ua" level="INFO"/>
   <!-- старт Spring Boot і вбудованого Tomcat: "Tomcat started on port 8080", "Started AppInit in ..." -->
   <logger name="org.springframework.boot" level="INFO"/>
+  <!-- Flyway: "Migrating schema ... to version 1 - init", "Successfully applied 2 migrations" -->
+  <logger name="org.flywaydb" level="INFO"/>
+  <!-- Hibernate: версія і діалект під час старту (SQL-запити друкує spring.jpa.show-sql) -->
+  <logger name="org.hibernate.Version" level="INFO"/>
   <root level="WARN">
     <appender-ref ref="STDOUT"/>
   </root>

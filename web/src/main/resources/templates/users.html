@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Список користувачів: GET /users (UserController.users) -->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+
+<head th:replace="~{fragments/header :: head(#{title.users})}"></head>
+
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+
+<main>
+  <h1 th:text="#{title.users}">Користувачі</h1>
+
+  <p class="empty" th:if="${#lists.isEmpty(users)}" th:text="#{users.empty}">Користувачів ще немає.</p>
+
+  <table class="users" th:unless="${#lists.isEmpty(users)}">
+    <thead>
+    <tr>
+      <th th:text="#{users.name}">Імʼя</th>
+      <th th:text="#{users.role}">Роль</th>
+      <th th:text="#{users.comments}">Відгуків</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="s : ${users}">
+      <td><a th:href="@{/users/{id}/comments(id=${s.user.id})}" th:text="${s.user.username}">dmytro</a></td>
+      <td th:text="${s.user.role}">USER</td>
+      <td th:text="${s.comments}">3</td>
+    </tr>
+    </tbody>
+  </table>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+</body>
+</html>

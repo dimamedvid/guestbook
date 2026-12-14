@@ -15,10 +15,7 @@
   <packaging>jar</packaging>
   <name>persistence</name>
 
-  <properties>
-    <h2.version>2.2.224</h2.version>
-  </properties>
-
+  <!-- Версії задає BOM Spring Boot з кореневого pom.xml -->
   <dependencies>
     <!-- реалізуємо порти з core -->
     <dependency>
@@ -27,27 +24,30 @@
       <version>${project.version}</version>
     </dependency>
 
+    <!-- JPA + Hibernate + Spring Data JPA + транзакції -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+
+    <!-- драйвер H2 потрібен лише під час роботи: у коді немає жодного класу java.sql -->
     <dependency>
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>
-      <version>${h2.version}</version>
+      <scope>runtime</scope>
     </dependency>
 
+    <!-- Flyway: міграції схеми з classpath:db/migration -->
     <dependency>
-      <groupId>org.slf4j</groupId>
-      <artifactId>slf4j-api</artifactId>
-      <version>${slf4j.version}</version>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
     </dependency>
 
-    <!-- Лише анотації стереотипів (@Repository, @Component) і життєвий цикл бінів.
-         Версію задає BOM Spring Boot з кореневого pom.xml. -->
+    <!-- @DataJpaTest: тести репозиторіїв на H2 у памʼяті -->
     <dependency>
-      <groupId>org.springframework</groupId>
-      <artifactId>spring-context</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>jakarta.annotation</groupId>
-      <artifactId>jakarta.annotation-api</artifactId>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>

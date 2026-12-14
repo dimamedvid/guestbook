@@ -15,8 +15,14 @@
   <packaging>jar</packaging>
   <name>core</name>
 
-  <!-- core не залежить ні від Servlet API, ні від JDBC-драйверів -->
+  <!-- core не залежить ні від Servlet API, ні від JDBC-драйверів, ні від Spring.
+       jakarta.transaction-api – лише специфікація: анотація @Transactional на сервісах.
+       Транзакції для неї відкриває Spring у модулі web (версію задає BOM Spring Boot). -->
   <dependencies>
+    <dependency>
+      <groupId>jakarta.transaction</groupId>
+      <artifactId>jakarta.transaction-api</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>

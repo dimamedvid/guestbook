@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- Сторінка коментарів користувача: GET /users/{id}/comments (UserController.userComments) -->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+
+<head th:replace="~{fragments/header :: head(#{user.comments.title(${username})})}"></head>
+
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+
+<main>
+  <p><a th:href="@{/users}" th:text="#{nav.backUsers}">← До користувачів</a></p>
+
+  <h1 th:text="#{user.comments.title(${username})}">Коментарі користувача: dmytro</h1>
+  <p class="muted" th:text="#{user.comments.count(${#lists.size(comments)})}">Усього відгуків: 3</p>
+
+  <p class="empty" th:if="${#lists.isEmpty(comments)}" th:text="#{user.comments.empty}">Цей користувач ще не писав відгуків.</p>
+
+  <ul class="comments" th:unless="${#lists.isEmpty(comments)}">
+    <li th:each="c : ${comments}">
+      <p class="muted"><strong th:text="${#temporals.format(c.createdAt, 'dd.MM.yyyy HH:mm')}">05.12.2026 09:30</strong></p>
+      <p th:text="${c.text}">Класика, яку варто мати вдома.</p>
+      <p>
+        <span th:text="#{user.comments.book}">Книга:</span>
+        <a th:href="@{/books/{id}(id=${c.bookId})}" th:text="${c.bookTitle} + ' (#' + ${c.bookId} + ')'">Кобзар (#1)</a>
+      </p>
+    </li>
+  </ul>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+</body>
+</html>

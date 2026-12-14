@@ -1,5 +1,6 @@
 package sumdu.edu.ua.core.service;
 
+import jakarta.transaction.Transactional;
 import java.time.Year;
 import java.util.Set;
 import sumdu.edu.ua.core.domain.Book;
@@ -9,7 +10,12 @@ import sumdu.edu.ua.core.exception.NotFoundException;
 import sumdu.edu.ua.core.exception.ValidationException;
 import sumdu.edu.ua.core.port.CatalogRepositoryPort;
 
-/** Бізнес-логіка каталогу: перевірка параметрів пошуку, пагінації та нових книг. */
+/**
+ * Бізнес-логіка каталогу: перевірка параметрів пошуку, пагінації та нових книг.
+ * @Transactional (jakarta.transaction, специфікація без Spring): кожен публічний метод
+ * виконується в одній транзакції; Spring відкриває її через проксі, бо бін створено в CoreConfig.
+ */
+@Transactional
 public class BookService {
   public static final int MAX_PAGE_SIZE = 100;
   public static final Set<String> SORT_FIELDS = Set.of("id", "title", "author", "pubYear");
@@ -60,6 +66,14 @@ public class BookService {
     requireYear(pubYear);
     return repo.update(id, t, a, pubYear)
         .orElseThrow(() -> new NotFoundException("Book " + id + " not found"));
+  }
+
+  /** Видаляє книгу (D у CRUD). Відгуки видаляються каскадом (CascadeType.ALL + ON DELETE CASCADE). */
+  public void delete(long id) {
+    requireId(id, "id");
+    if (!repo.delete(id)) {
+      throw new NotFoundException("Book " + id + " not found");
+    }
   }
 
   private static void requireYear(int pubYear) {

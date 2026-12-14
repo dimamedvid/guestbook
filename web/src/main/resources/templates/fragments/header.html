@@ -40,6 +40,11 @@
     .form .invalid { border-color: #dc2626; }
     .field-error { color: #b91c1c; font-size: .85rem; }
     .errors { padding: .6rem .9rem; border-radius: .4rem; }
+    table.users { border-collapse: collapse; width: 100%; }
+    table.users th, table.users td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
+    table.users th { color: var(--muted); font-weight: 600; font-size: .9rem; }
+    ul.comments li p { margin: .15rem 0; }
+    .danger { background: #b91c1c; border-color: #b91c1c; }
     .site-footer { color: var(--muted); font-size: .8rem; padding-bottom: 2rem; }
   </style>
 </head>
@@ -53,6 +58,7 @@
     <nav>
       <a th:href="@{/books}" th:text="#{nav.books}">Книги</a>
       <a th:href="@{/books/add}" th:text="#{nav.addBook}">Додати книгу</a>
+      <a th:href="@{/users}" th:text="#{nav.users}">Користувачі</a>
     </nav>
     <div class="lang" th:title="#{nav.language}">
       <a th:href="@{${currentPath}(lang='uk')}" th:classappend="${#locale.language == 'uk'} ? 'active'">UA</a>

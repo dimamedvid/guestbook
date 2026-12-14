@@ -52,6 +52,14 @@ class BookServiceTest {
     assertThrows(NotFoundException.class, () -> service.update(99, "t", "a", 2000));
   }
 
+  @Test
+  void deleteRemovesBookAndMissingBookIsNotFound() {
+    service.delete(1);
+    assertEquals(0, books.size());
+    assertThrows(NotFoundException.class, () -> service.delete(1));
+    assertThrows(ValidationException.class, () -> service.delete(0));
+  }
+
   private final class InMemoryCatalog implements CatalogRepositoryPort {
     @Override
     public Page<Book> search(String query, PageRequest request) {
@@ -79,6 +87,11 @@ class BookServiceTest {
       Book b = new Book(id, title, author, pubYear);
       books.put(id, b);
       return Optional.of(b);
+    }
+
+    @Override
+    public boolean delete(long id) {
+      return books.remove(id) != null;
     }
   }
 }

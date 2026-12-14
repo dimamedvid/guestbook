@@ -21,7 +21,8 @@
 
   <ul class="comments" th:unless="${#lists.isEmpty(comments)}">
     <li th:each="c : ${comments}">
-      <b th:text="${c.author}">Дмитро</b>: <span th:text="${c.text}">Чудова книга</span>
+      <!-- автор – користувач з таблиці users; посилання веде на всі його відгуки -->
+      <a th:if="${c.userId != null}" th:href="@{/users/{uid}/comments(uid=${c.userId})}"><b th:text="${c.author}">dmytro</b></a><b th:if="${c.userId == null}" th:text="#{comments.deletedUser}">(видалений користувач)</b>: <span th:text="${c.text}">Чудова книга</span>
       <span class="muted" th:text="${#temporals.format(c.createdAt, 'dd.MM.yyyy HH:mm')}">13.12.2026 16:00</span>
       <!-- HTML-форма вміє лише GET і POST, тому видалення – окремий POST-маршрут -->
       <form th:action="@{/books/{id}/comments/{cid}/delete(id=${book.id},cid=${c.id})}" method="post" style="display:inline">
@@ -37,7 +38,7 @@
       <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Помилка</p>
     </div>
     <label>
-      <span th:text="#{comments.author}">Ваше імʼя</span>
+      <span th:text="#{comments.author}">Ваше імʼя (логін)</span>
       <input type="text" th:field="*{author}" th:errorclass="invalid" maxlength="64">
       <span class="field-error" th:if="${#fields.hasErrors('author')}" th:errors="*{author}">Поле обовʼязкове</span>
     </label>
@@ -47,6 +48,12 @@
       <span class="field-error" th:if="${#fields.hasErrors('text')}" th:errors="*{text}">Поле обовʼязкове</span>
     </label>
     <p><button type="submit" th:text="#{form.add}">Додати</button></p>
+  </form>
+
+  <!-- видалення книги: каскадно видаляються і всі її відгуки -->
+  <form th:action="@{/books/{id}/delete(id=${book.id})}" method="post"
+        th:attr="onsubmit=|return confirm('#{book.deleteConfirm}')|" style="margin-top:2rem">
+    <button type="submit" class="danger" th:text="#{book.delete}">Видалити книгу</button>
   </form>
 </main>
 

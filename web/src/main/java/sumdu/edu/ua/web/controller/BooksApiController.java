@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,8 +25,8 @@ import sumdu.edu.ua.web.dto.BookRequest;
  *   GET  /api/books?q=&page=&size=&sort=   пошук (200)
  *   GET  /api/books/{id}                    одна книга (200 / 404)
  *   POST /api/books                         створити (201 + Location)
- *   PUT  /api/books/{id}                    оновити (200 / 404)
- * Відгуки видаляються через CommentsController (D у CRUD).
+ *   PUT    /api/books/{id}                  оновити (200 / 404)
+ *   DELETE /api/books/{id}                  видалити разом з відгуками (204 / 404)
  */
 @RestController
 @RequestMapping("/api/books")
@@ -64,6 +65,13 @@ public class BooksApiController {
     Book updated = books.update(id, req.title(), req.author(), requireYear(req));
     log.info("Book updated: id={}, title='{}'", updated.getId(), updated.getTitle());
     return ResponseEntity.status(HttpStatus.OK).body(updated);
+  }
+
+  @DeleteMapping("/{id}")
+  public ResponseEntity<Void> deleteBook(@PathVariable long id) {
+    books.delete(id);
+    log.info("Book deleted: id={}", id);
+    return ResponseEntity.noContent().build();
   }
 
   private static int requireYear(BookRequest req) {

@@ -28,6 +28,7 @@ import sumdu.edu.ua.web.service.BookPageService;
  *   GET  /books/add                     book-form.html      форма додавання
  *   POST /books/add                     redirect:/books     збереження + лист адміністратору (або форма з помилками)
  *   GET  /books/{id}                    book-comments.html  книга з відгуками
+ *   POST /books/{id}/delete             redirect:/books     видалити книгу разом з відгуками
  */
 @Controller
 @RequestMapping("/books")
@@ -104,6 +105,16 @@ public class BooksController {
       errors.reject("error.invalid", new Object[] {e.getMessage()}, e.getMessage());
       return "book-form";
     }
+  }
+
+  @PostMapping("/{id}/delete")
+  public String delete(@PathVariable long id, RedirectAttributes redirect) {
+    Book book = books.get(id);
+    books.delete(id);
+    log.info("Book deleted: id={}, title='{}'", id, book.getTitle());
+    redirect.addFlashAttribute("flash", "flash.bookDeleted");
+    redirect.addFlashAttribute("flashArg", book.getTitle());
+    return "redirect:/books";
   }
 
   @GetMapping("/{id}")
