@@ -79,8 +79,12 @@ catalog:
   default-page-size: 10
   comments-page-size: 50
 
-# Параметри листів – бін MailProperties
 app:
+  # Реєстрація (лаб. 9): якщо пошту не налаштовано, показати посилання підтвердження прямо на сторінці.
+  # Зручно для розробки; на справжньому сервері треба поставити false.
+  registration:
+    show-link-when-mail-unavailable: true
+  # Параметри листів – бін AppMailProperties
   mail:
     # кому надсилати лист про нову книгу; за замовчуванням – на ту ж пошту, з якої надсилаємо
     to: ${MAIL_TO:${MAIL_USERNAME:}}

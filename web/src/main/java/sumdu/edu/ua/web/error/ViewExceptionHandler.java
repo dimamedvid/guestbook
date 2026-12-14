@@ -14,7 +14,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import sumdu.edu.ua.core.exception.ConflictException;
+import sumdu.edu.ua.core.exception.ForbiddenException;
 import sumdu.edu.ua.core.exception.NotFoundException;
 import sumdu.edu.ua.core.exception.ValidationException;
 
@@ -38,6 +41,21 @@ public class ViewExceptionHandler {
   public ModelAndView notFound(Exception e, HttpServletRequest req, HttpServletResponse resp) {
     String detail = e instanceof NotFoundException ? e.getMessage() : req.getRequestURI();
     return page(HttpStatus.NOT_FOUND, detail, req, resp, null);
+  }
+
+  /** Правило з core: наприклад, видалення чужого відгуку. */
+  @ExceptionHandler(ForbiddenException.class)
+  public ModelAndView forbidden(ForbiddenException e, HttpServletRequest req, HttpServletResponse resp) {
+    return page(HttpStatus.FORBIDDEN, e.getMessage(), req, resp, null);
+  }
+
+  /**
+   * Відмову від @PreAuthorize / @RolesAllowed не обробляємо тут, а передаємо далі:
+   * її перехопить фільтр Spring Security і покаже /403 (або відправить гостя на /login).
+   */
+  @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+  public void security(RuntimeException e) {
+    throw e;
   }
 
   @ExceptionHandler(ConflictException.class)

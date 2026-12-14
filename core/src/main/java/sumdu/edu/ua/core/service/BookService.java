@@ -1,11 +1,13 @@
 package sumdu.edu.ua.core.service;
 
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.transaction.Transactional;
 import java.time.Year;
 import java.util.Set;
 import sumdu.edu.ua.core.domain.Book;
 import sumdu.edu.ua.core.domain.Page;
 import sumdu.edu.ua.core.domain.PageRequest;
+import sumdu.edu.ua.core.domain.User;
 import sumdu.edu.ua.core.exception.NotFoundException;
 import sumdu.edu.ua.core.exception.ValidationException;
 import sumdu.edu.ua.core.port.CatalogRepositoryPort;
@@ -14,6 +16,9 @@ import sumdu.edu.ua.core.port.CatalogRepositoryPort;
  * Бізнес-логіка каталогу: перевірка параметрів пошуку, пагінації та нових книг.
  * @Transactional (jakarta.transaction, специфікація без Spring): кожен публічний метод
  * виконується в одній транзакції; Spring відкриває її через проксі, бо бін створено в CoreConfig.
+ * @RolesAllowed("ADMIN") (JSR-250, теж специфікація): змінювати каталог може лише адміністратор.
+ * Перевірку виконує Spring Security (@EnableMethodSecurity(jsr250Enabled = true)) – це другий рубіж
+ * після правил для URL у SecurityConfig.
  */
 @Transactional
 public class BookService {
@@ -51,6 +56,7 @@ public class BookService {
         .orElseThrow(() -> new NotFoundException("Book " + id + " not found"));
   }
 
+  @RolesAllowed(User.ROLE_ADMIN)
   public Book add(String title, String author, int pubYear) {
     String t = requireText(title, "title", 255);
     String a = requireText(author, "author", 255);
@@ -59,6 +65,7 @@ public class BookService {
   }
 
   /** Оновлює книгу (U у CRUD). Неіснуюча книга – 404, некоректні поля – 400. */
+  @RolesAllowed(User.ROLE_ADMIN)
   public Book update(long id, String title, String author, int pubYear) {
     requireId(id, "id");
     String t = requireText(title, "title", 255);
@@ -69,6 +76,7 @@ public class BookService {
   }
 
   /** Видаляє книгу (D у CRUD). Відгуки видаляються каскадом (CascadeType.ALL + ON DELETE CASCADE). */
+  @RolesAllowed(User.ROLE_ADMIN)
   public void delete(long id) {
     requireId(id, "id");
     if (!repo.delete(id)) {

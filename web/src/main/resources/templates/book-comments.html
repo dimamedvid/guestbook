@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:lang="${#locale.language}">
 
 <head th:replace="~{fragments/header :: head(${book.title})}"></head>
 
@@ -25,7 +25,9 @@
       <a th:if="${c.userId != null}" th:href="@{/users/{uid}/comments(uid=${c.userId})}"><b th:text="${c.author}">dmytro</b></a><b th:if="${c.userId == null}" th:text="#{comments.deletedUser}">(видалений користувач)</b>: <span th:text="${c.text}">Чудова книга</span>
       <span class="muted" th:text="${#temporals.format(c.createdAt, 'dd.MM.yyyy HH:mm')}">13.12.2026 16:00</span>
       <!-- HTML-форма вміє лише GET і POST, тому видалення – окремий POST-маршрут -->
-      <form th:action="@{/books/{id}/comments/{cid}/delete(id=${book.id},cid=${c.id})}" method="post" style="display:inline">
+      <!-- кнопку бачать адміністратор і автор свіжого відгуку (правило з CommentService.canDelete) -->
+      <form th:if="${currentUser != null and @commentService.canDelete(c, currentUser)}"
+            th:action="@{/books/{id}/comments/{cid}/delete(id=${book.id},cid=${c.id})}" method="post" style="display:inline">
         <button type="submit" class="link" th:text="#{comments.delete}">Видалити</button>
       </form>
     </li>
@@ -37,11 +39,8 @@
     <div class="errors" th:if="${#fields.hasGlobalErrors()}">
       <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Помилка</p>
     </div>
-    <label>
-      <span th:text="#{comments.author}">Ваше імʼя (логін)</span>
-      <input type="text" th:field="*{author}" th:errorclass="invalid" maxlength="64">
-      <span class="field-error" th:if="${#fields.hasErrors('author')}" th:errors="*{author}">Поле обовʼязкове</span>
-    </label>
+    <!-- автор – користувач, який увійшов; ім'я береться з principal -->
+    <p class="muted" th:text="#{comments.as(${#authentication.name})}">Ви пишете як dmytro</p>
     <label>
       <span th:text="#{comments.text}">Ваш відгук</span>
       <textarea th:field="*{text}" th:errorclass="invalid" rows="3" maxlength="1000"></textarea>
@@ -51,8 +50,11 @@
   </form>
 
   <!-- видалення книги: каскадно видаляються і всі її відгуки -->
-  <form th:action="@{/books/{id}/delete(id=${book.id})}" method="post"
-        th:attr="onsubmit=|return confirm('#{book.deleteConfirm}')|" style="margin-top:2rem">
+  <p sec:authorize="hasRole('ADMIN')" style="margin-top:2rem">
+    <a class="button" th:href="@{/books/{id}/edit(id=${book.id})}" th:text="#{book.edit}">Редагувати книгу</a>
+  </p>
+  <form sec:authorize="hasRole('ADMIN')" th:action="@{/books/{id}/delete(id=${book.id})}" method="post"
+        th:attr="onsubmit=|return confirm('#{book.deleteConfirm}')|" style="margin-top:.5rem">
     <button type="submit" class="danger" th:text="#{book.delete}">Видалити книгу</button>
   </form>
 </main>

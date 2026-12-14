@@ -1,6 +1,7 @@
 package sumdu.edu.ua.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -17,6 +18,7 @@ import jakarta.mail.Part;
 import jakarta.mail.internet.MimeMessage;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -29,6 +31,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * Книга додається через форму /books/add, лист реально надсилається, тест його отримує
  * і перевіряє HTML, згенерований FreeMarker.
  */
+/** Лаб. 9: сторінки доступні лише після входу, тому тести виконуються від імені адміністратора. */
+@WithMockUser(username = "admin", roles = "ADMIN")
 @SpringBootTest(properties = {
     "spring.mail.host=localhost",
     "spring.mail.port=3025",
@@ -104,7 +108,7 @@ class MailTest {
 
   private org.springframework.test.web.servlet.ResultActions addBook(String title, String author, String year)
       throws Exception {
-    return mvc.perform(post("/books/add").param("title", title).param("author", author).param("pubYear", year))
+    return mvc.perform(post("/books/add").with(csrf()).param("title", title).param("author", author).param("pubYear", year))
         .andExpect(redirectedUrl("/books"));
   }
 

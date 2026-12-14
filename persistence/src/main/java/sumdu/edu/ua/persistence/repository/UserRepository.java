@@ -11,6 +11,10 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
   Optional<UserEntity> findByUsername(String username);
 
+  Optional<UserEntity> findByEmail(String email);
+
+  Optional<UserEntity> findByVerificationToken(String verificationToken);
+
   /** Користувачі разом з кількістю відгуків – один запит з left join і group by (JPQL, не SQL). */
   @Query("select u as user, count(c) as comments from UserEntity u left join u.comments c "
       + "group by u order by lower(u.username)")

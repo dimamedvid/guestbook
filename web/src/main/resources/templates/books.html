@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:lang="${#locale.language}">
 
 <head th:replace="~{fragments/header :: head(#{title.books})}"></head>
 
@@ -54,7 +54,8 @@
        th:text="#{page.next}">Наступна →</a>
   </nav>
 
-  <p><a class="button" th:href="@{/books/add}" th:text="#{nav.addBook}">Додати книгу</a></p>
+  <!-- кнопка лише для адміністратора -->
+  <p sec:authorize="hasRole('ADMIN')"><a class="button" th:href="@{/books/add}" th:text="#{nav.addBook}">Додати книгу</a></p>
 </main>
 
 <footer th:replace="~{fragments/header :: footer}"></footer>

@@ -2,6 +2,7 @@ package sumdu.edu.ua.web;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -16,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,6 +30,8 @@ import org.springframework.test.web.servlet.MvcResult;
  * Перевірка Spring MVC + Thymeleaf: контролер повертає ім'я шаблону, дані йдуть через Model,
  * Thymeleaf генерує HTML; форма прив'язана до об'єкта; умовні елементи; фрагменти; локалізація.
  */
+/** Лаб. 9: сторінки доступні лише після входу, тому тести виконуються від імені адміністратора. */
+@WithMockUser(username = "admin", roles = "ADMIN")
 @SpringBootTest
 @AutoConfigureMockMvc
 class ThymeleafTest {
@@ -68,7 +72,7 @@ class ThymeleafTest {
   @Test
   void submittingFormAddsBookAndRedirects() throws Exception {
     String title = "Тестова книга " + UUID.randomUUID().toString().substring(0, 8);
-    mvc.perform(post("/books/add").param("title", title).param("author", "Автор").param("pubYear", "2020"))
+    mvc.perform(post("/books/add").with(csrf()).param("title", title).param("author", "Автор").param("pubYear", "2020"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/books"))
         .andExpect(flash().attribute("flash", "flash.bookAdded"))
@@ -81,7 +85,7 @@ class ThymeleafTest {
 
   @Test
   void invalidFormShowsErrorsNextToFields() throws Exception {
-    mvc.perform(post("/books/add").param("title", " ").param("author", "").param("pubYear", "abc"))
+    mvc.perform(post("/books/add").with(csrf()).param("title", " ").param("author", "").param("pubYear", "abc"))
         .andExpect(status().isOk())
         .andExpect(view().name("book-form"))
         .andExpect(model().attributeHasFieldErrors("bookForm", "title", "author", "pubYear"))
@@ -127,7 +131,7 @@ class ThymeleafTest {
         .andExpect(model().attributeExists("book", "comments", "commentForm"));
 
     String text = "Відгук " + UUID.randomUUID().toString().substring(0, 8);
-    mvc.perform(post("/books/1/comments").param("author", "Тест").param("text", text))
+    mvc.perform(post("/books/1/comments").with(csrf()).param("author", "Тест").param("text", text))
         .andExpect(redirectedUrl("/books/1"))
         .andExpect(flash().attribute("flash", "flash.commentAdded"));
 
@@ -137,17 +141,17 @@ class ThymeleafTest {
     String after = html.substring(html.indexOf(text));
     String deleteId = after.replaceAll("(?s)^.*?/books/1/comments/(\\d+)/delete.*$", "$1");
 
-    mvc.perform(post("/books/1/comments/" + deleteId + "/delete"))
+    mvc.perform(post("/books/1/comments/" + deleteId + "/delete").with(csrf()))
         .andExpect(redirectedUrl("/books/1"))
         .andExpect(flash().attribute("flash", "flash.commentDeleted"));
   }
 
   @Test
   void invalidCommentShowsFieldErrors() throws Exception {
-    mvc.perform(post("/books/1/comments").param("author", "").param("text", ""))
+    mvc.perform(post("/books/1/comments").with(csrf()).param("author", "").param("text", ""))
         .andExpect(status().isOk())
         .andExpect(view().name("book-comments"))
-        .andExpect(model().attributeHasFieldErrors("commentForm", "author", "text"));
+        .andExpect(model().attributeHasFieldErrors("commentForm", "text"));
   }
 
   @Test

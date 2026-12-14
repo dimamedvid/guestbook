@@ -1,4 +1,4 @@
 package sumdu.edu.ua.web.dto;
 
-/** Тіло POST /comments: {"bookId": 1, "author": "...", "text": "..."} */
-public record CommentRequest(Long bookId, String author, String text) {}
+/** Тіло POST /api/comments: {"bookId": 1, "text": "..."}. Автор – користувач, який автентифікувався. */
+public record CommentRequest(Long bookId, String text) {}

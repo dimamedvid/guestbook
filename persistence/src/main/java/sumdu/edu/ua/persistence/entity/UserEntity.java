@@ -15,6 +15,7 @@ import java.util.List;
 /**
  * Користувач – рядок таблиці users.
  * Один користувач пише багато відгуків (@OneToMany).
+ * Дані для Spring Security: хеш пароля, роль, статус підтвердження.
  * Каскад тут лише PERSIST/MERGE: якщо користувача видалять, його відгуки залишаються
  * (у БД зовнішній ключ ON DELETE SET NULL).
  */
@@ -29,12 +30,25 @@ public class UserEntity {
   @Column(nullable = false, unique = true, length = 64)
   private String username;
 
-  /** Хеш пароля для Spring Security (лаб. 9). Користувачі, створені через форму відгуку, пароля ще не мають. */
+  /** Пошта для підтвердження акаунта; унікальна. */
+  @Column(unique = true, length = 128)
+  private String email;
+
+  /** BCrypt-хеш пароля у форматі Spring Security ({bcrypt}$2a$10$...). Сам пароль ніде не зберігається. */
   @Column
   private String password;
 
+  /** USER або ADMIN. */
   @Column(nullable = false, length = 20)
   private String role;
+
+  /** false, поки користувач не перейшов за посиланням з листа; такий акаунт не може увійти. */
+  @Column(nullable = false)
+  private boolean verified;
+
+  /** Код з посилання /confirm?code=...; після підтвердження стирається. */
+  @Column(name = "verification_token", length = 64)
+  private String verificationToken;
 
   @OneToMany(mappedBy = "user", cascade = {CascadeType.PERSIST, CascadeType.MERGE}, fetch = FetchType.LAZY)
   private List<CommentEntity> comments = new ArrayList<>();
@@ -43,10 +57,19 @@ public class UserEntity {
     // потрібен Hibernate
   }
 
-  public UserEntity(String username, String password, String role) {
+  public UserEntity(String username, String email, String password, String role, String verificationToken) {
     this.username = username;
+    this.email = email;
     this.password = password;
     this.role = role;
+    this.verified = false;
+    this.verificationToken = verificationToken;
+  }
+
+  /** Підтвердження акаунта: код одноразовий, тому стираємо його. */
+  public void markVerified() {
+    this.verified = true;
+    this.verificationToken = null;
   }
 
   public void addComment(CommentEntity comment) {
@@ -56,9 +79,12 @@ public class UserEntity {
 
   public Long getId() { return id; }
   public String getUsername() { return username; }
+  public String getEmail() { return email; }
   public String getPassword() { return password; }
   public void setPassword(String password) { this.password = password; }
   public String getRole() { return role; }
   public void setRole(String role) { this.role = role; }
+  public boolean isVerified() { return verified; }
+  public String getVerificationToken() { return verificationToken; }
   public List<CommentEntity> getComments() { return comments; }
 }

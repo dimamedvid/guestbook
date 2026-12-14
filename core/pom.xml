@@ -16,9 +16,14 @@
   <name>core</name>
 
   <!-- core не залежить ні від Servlet API, ні від JDBC-драйверів, ні від Spring.
-       jakarta.transaction-api – лише специфікація: анотація @Transactional на сервісах.
+       jakarta.transaction-api і jakarta.annotation-api – лише специфікації: анотації @Transactional і @RolesAllowed на сервісах.
        Транзакції для неї відкриває Spring у модулі web (версію задає BOM Spring Boot). -->
   <dependencies>
+    <!-- @RolesAllowed (JSR-250): перевірка ролі на методах сервісів; її виконує Spring Security у web -->
+    <dependency>
+      <groupId>jakarta.annotation</groupId>
+      <artifactId>jakarta.annotation-api</artifactId>
+    </dependency>
     <dependency>
       <groupId>jakarta.transaction</groupId>
       <artifactId>jakarta.transaction-api</artifactId>

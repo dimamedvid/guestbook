@@ -19,7 +19,7 @@ final class EntityMapper {
   }
 
   static User toUser(UserEntity e) {
-    return new User(e.getId(), e.getUsername(), e.getRole());
+    return new User(e.getId(), e.getUsername(), e.getEmail(), e.getRole(), e.isVerified());
   }
 
   static Comment toComment(CommentEntity e) {

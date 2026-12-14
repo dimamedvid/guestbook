@@ -1,56 +1,44 @@
-### Лабораторна 8: дані тепер у H2 через JPA/Hibernate, схему створює Flyway.
-### HTML-сторінки краще відкривати в браузері.
-### Тут – перевірка локалізації через Accept-Language і REST API, яке лишилось під /api.
-### Спочатку запустіть AppInit
+### Лабораторна 9: Spring Security.
+### HTML-сторінки відкривайте в браузері (потрібен вхід через /login).
+### REST API захищене HTTP Basic: без логіна – 401, з роллю USER на зміну даних – 403.
+### Користувачі: admin / admin123 (ADMIN), dmytro / user123 (USER)
 
-### Сторінка каталогу українською (без Accept-Language)
-GET http://localhost:8080/books
+### Гість: 401 Unauthorized
+GET http://localhost:8080/api/books
 
-### Мова браузера: англійська
-GET http://localhost:8080/books
-Accept-Language: en-US,en;q=0.9
+### Неправильний пароль: 401
+GET http://localhost:8080/api/books
+Authorization: Basic admin wrong
 
-### Мова браузера: французька
-GET http://localhost:8080/books
-Accept-Language: fr-FR,fr;q=0.9
-
-### Параметр ?lang має пріоритет над мовою браузера
-GET http://localhost:8080/books?lang=en
-Accept-Language: fr-FR
-
-### Список користувачів (admin, dmytro, olena з міграції V2)
-GET http://localhost:8080/users
-
-### Коментарі користувача dmytro (id = 2)
-GET http://localhost:8080/users/2/comments
-
-### Неіснуючий користувач: 404
-GET http://localhost:8080/users/999/comments
-
-### Попередній перегляд листа про книгу (FreeMarker), відкрийте також у браузері
-GET http://localhost:8080/mail/preview/1
-
-### Форма додавання книги
-GET http://localhost:8080/books/add
-
-### Відправлення форми (як з браузера): 302 на /books і лист про нову книгу
-POST http://localhost:8080/books/add
-Content-Type: application/x-www-form-urlencoded
-
-title=Енеїда&author=Іван Котляревський&pubYear=1798
-
-### REST API (JSON) з лаб. 5
+### USER: перегляд каталогу дозволено (200)
 GET http://localhost:8080/api/books?size=3
+Authorization: Basic dmytro user123
 
-### REST API: додати відгук
+### USER: видалення книги заборонено (403 Forbidden)
+DELETE http://localhost:8080/api/books/12
+Authorization: Basic dmytro user123
+
+### USER: додати відгук від свого імені (201)
 POST http://localhost:8080/api/comments
+Authorization: Basic dmytro user123
 Content-Type: application/json
 
 {
   "bookId": 1,
-  "author": "Student",
-  "text": "Interesting book"
+  "text": "Відгук через API"
 }
 
-### Видалити книгу разом з відгуками (CascadeType.ALL): 204, повторно – 404
+### ADMIN: додати книгу (201)
+POST http://localhost:8080/api/books
+Authorization: Basic admin admin123
+Content-Type: application/json
+
+{
+  "title": "Spring Security in Action",
+  "author": "Laurentiu Spilca",
+  "pubYear": 2020
+}
+
+### ADMIN: видалити книгу разом з відгуками (204)
 DELETE http://localhost:8080/api/books/12
+Authorization: Basic poto7 123456

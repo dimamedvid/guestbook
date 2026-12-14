@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Сторінка коментарів користувача: GET /users/{id}/comments (UserController.userComments) -->
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:lang="${#locale.language}">
 
 <head th:replace="~{fragments/header :: head(#{user.comments.title(${username})})}"></head>
 

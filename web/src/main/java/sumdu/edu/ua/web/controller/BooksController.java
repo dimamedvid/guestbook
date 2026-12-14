@@ -28,7 +28,9 @@ import sumdu.edu.ua.web.service.BookPageService;
  *   GET  /books/add                     book-form.html      форма додавання
  *   POST /books/add                     redirect:/books     збереження + лист адміністратору (або форма з помилками)
  *   GET  /books/{id}                    book-comments.html  книга з відгуками
- *   POST /books/{id}/delete             redirect:/books     видалити книгу разом з відгуками
+ *   GET  /books/{id}/edit               book-form.html      форма редагування (ADMIN)
+ *   POST /books/{id}/edit               redirect:/books/{id} зберегти зміни (ADMIN)
+ *   POST /books/{id}/delete             redirect:/books     видалити книгу разом з відгуками (ADMIN)
  */
 @Controller
 @RequestMapping("/books")
@@ -102,6 +104,45 @@ public class BooksController {
       return "redirect:/books";
     } catch (ValidationException e) {
       // правила з core (наприклад, рік у майбутньому або задовга назва)
+      errors.reject("error.invalid", new Object[] {e.getMessage()}, e.getMessage());
+      return "book-form";
+    }
+  }
+
+  @GetMapping("/{id}/edit")
+  public String editForm(@PathVariable long id, Model model) {
+    Book book = books.get(id);
+    var form = new BookForm();
+    form.setTitle(book.getTitle());
+    form.setAuthor(book.getAuthor());
+    form.setPubYear(book.getPubYear());
+    model.addAttribute("bookForm", form);
+    model.addAttribute("editId", id);
+    return "book-form";
+  }
+
+  @PostMapping("/{id}/edit")
+  public String edit(@PathVariable long id, @ModelAttribute("bookForm") BookForm form, BindingResult errors,
+                     Model model, RedirectAttributes redirect) {
+    model.addAttribute("editId", id);
+    if (form.getTitle() == null || form.getTitle().isBlank()) {
+      errors.rejectValue("title", "error.required");
+    }
+    if (form.getAuthor() == null || form.getAuthor().isBlank()) {
+      errors.rejectValue("author", "error.required");
+    }
+    if (form.getPubYear() == null && !errors.hasFieldErrors("pubYear")) {
+      errors.rejectValue("pubYear", "error.required");
+    }
+    if (errors.hasErrors()) {
+      return "book-form";
+    }
+    try {
+      Book saved = books.update(id, form.getTitle(), form.getAuthor(), form.getPubYear());
+      log.info("Book updated: id={}, title='{}'", id, saved.getTitle());
+      redirect.addFlashAttribute("flash", "flash.bookUpdated");
+      return "redirect:/books/" + id;
+    } catch (ValidationException e) {
       errors.reject("error.invalid", new Object[] {e.getMessage()}, e.getMessage());
       return "book-form";
     }

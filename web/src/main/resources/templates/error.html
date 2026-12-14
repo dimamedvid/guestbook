@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:lang="${#locale.language}">
 
 <head th:replace="~{fragments/header :: head(#{title.error})}"></head>
 
@@ -8,6 +8,7 @@
 
 <main>
   <h1><span th:text="${status}">404</span> – <span th:text="#{error.status.__${status}__}">Сторінку не знайдено</span></h1>
+  <p class="muted" th:if="${status == 403}" th:text="#{error.forbidden}">У вас немає прав на цю дію.</p>
   <p class="muted" th:if="${detail}" th:text="${detail}">Book 999 not found</p>
   <p><a class="button" th:href="@{/books}" th:text="#{error.back}">Повернутися до каталогу</a></p>
 </main>

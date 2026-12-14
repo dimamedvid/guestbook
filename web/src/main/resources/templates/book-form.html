@@ -1,17 +1,19 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:lang="${#locale.language}">
 
-<head th:replace="~{fragments/header :: head(#{title.addBook})}"></head>
+<!-- один шаблон для додавання (editId = null) і редагування книги (editId = id книги, лише ADMIN) -->
+<head th:replace="~{fragments/header :: head(${editId == null} ? #{title.addBook} : #{title.editBook})}"></head>
 
 <body>
 <header th:replace="~{fragments/header :: header}"></header>
 
 <main>
-  <h1 th:text="#{title.addBook}">Нова книга</h1>
+  <h1 th:text="${editId == null} ? #{title.addBook} : #{title.editBook}">Нова книга</h1>
 
   <!-- Form binding: th:object задає об'єкт форми з моделі (BookForm),
        th:field="*{title}" – ім'я, значення і id поля беруться з цього об'єкта -->
-  <form class="form" th:action="@{/books/add}" th:object="${bookForm}" method="post">
+  <form class="form" th:action="${editId == null} ? @{/books/add} : @{/books/{id}/edit(id=${editId})}"
+        th:object="${bookForm}" method="post">
 
     <!-- загальні помилки (правила з core, наприклад рік у майбутньому) -->
     <div class="errors" th:if="${#fields.hasGlobalErrors()}">
@@ -37,7 +39,7 @@
     </label>
 
     <p>
-      <button type="submit" th:text="#{form.add}">Додати</button>
+      <button type="submit" th:text="${editId == null} ? #{form.add} : #{form.save}">Додати</button>
       <a th:href="@{/books}" th:text="#{form.cancel}">Скасувати</a>
     </p>
   </form>

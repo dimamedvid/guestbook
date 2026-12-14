@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Список користувачів: GET /users (UserController.users) -->
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:lang="${#locale.language}">
 
 <head th:replace="~{fragments/header :: head(#{title.users})}"></head>
 

@@ -10,21 +10,27 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import sumdu.edu.ua.config.AppMailProperties;
 import sumdu.edu.ua.core.domain.Book;
 import sumdu.edu.ua.core.domain.Comment;
+import sumdu.edu.ua.core.domain.User;
 
 /**
  * Формує HTML-лист через FreeMarker і надсилає його через SMTP (JavaMailSender).
  *
  * Помилка пошти не повинна ламати додавання книги: книга вже збережена,
  * тому sendNewBookEmail не кидає виняток, а повертає результат і пише його в лог.
+ *
+ * @PreAuthorize (лаб. 9): листи про нові книги і їх попередній перегляд – лише для ADMIN.
+ * Лист підтвердження реєстрації надсилається гостю, тому на ньому анотації немає.
  */
 @Service
 public class MailService {
   private static final Logger log = LoggerFactory.getLogger(MailService.class);
   public static final String NEW_BOOK_SUBJECT = "Нова книга в каталозі";
+  public static final String CONFIRM_SUBJECT = "Підтвердження реєстрації в каталозі книг";
 
   /** Результат надсилання – контролер показує користувачу відповідне повідомлення. */
   public enum Result { SENT, NOT_CONFIGURED, FAILED }
@@ -43,6 +49,7 @@ public class MailService {
   }
 
   /** HTML листа про книгу (використовується і для надсилання, і для попереднього перегляду). */
+  @PreAuthorize("hasRole('ADMIN')")
   public String renderNewBookEmail(Book book, List<Comment> comments) {
     Map<String, Object> model = new HashMap<>();
     model.put("subject", NEW_BOOK_SUBJECT);
@@ -57,6 +64,7 @@ public class MailService {
     return templates.process("new_book.ftl", model);
   }
 
+  @PreAuthorize("hasRole('ADMIN')")
   public Result sendNewBookEmail(Book book) {
     if (isBlank(from) || isBlank(props.to())) {
       log.warn("Email not sent: SMTP is not configured (set MAIL_USERNAME and MAIL_PASSWORD)");
@@ -68,6 +76,31 @@ public class MailService {
       return Result.SENT;
     } catch (Exception e) {
       log.error("Failed to send email about book id={} to {}: {}", book.getId(), props.to(), e.getMessage(), e);
+      return Result.FAILED;
+    }
+  }
+
+  /** Посилання з листа підтвердження: /confirm?code=... */
+  public String confirmLink(String code) {
+    return props.baseUrl() + "/confirm?code=" + code;
+  }
+
+  /** Лист з посиланням для підтвердження акаунта (email-підтвердження, лаб. 9). */
+  public Result sendVerificationEmail(User user, String code) {
+    if (isBlank(from)) {
+      log.warn("Confirmation email for '{}' not sent: SMTP is not configured", user.getUsername());
+      return Result.NOT_CONFIGURED;
+    }
+    try {
+      Map<String, Object> model = new HashMap<>();
+      model.put("subject", CONFIRM_SUBJECT);
+      model.put("username", user.getUsername());
+      model.put("confirmUrl", confirmLink(code));
+      model.put("logoUrl", props.logoUrl());
+      sendHtml(user.getEmail(), CONFIRM_SUBJECT, templates.process("confirm_account.ftl", model));
+      return Result.SENT;
+    } catch (Exception e) {
+      log.error("Failed to send confirmation email to {}: {}", user.getEmail(), e.getMessage(), e);
       return Result.FAILED;
     }
   }

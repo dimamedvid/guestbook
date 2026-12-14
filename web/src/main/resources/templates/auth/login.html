@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- Форма входу. POST /login з полями username і password обробляє сам Spring Security;
+     th:action додає прихований CSRF-токен. -->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+
+<head th:replace="~{fragments/header :: head(#{title.login})}"></head>
+
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+
+<main>
+  <h1 th:text="#{title.login}">Вхід</h1>
+
+  <p class="flash error" th:if="${param.error}" th:text="#{login.error}">Неправильний логін або пароль.</p>
+  <p class="flash error" th:if="${param.disabled}" th:text="#{login.disabled}">Акаунт ще не підтверджено.</p>
+  <p class="flash" th:if="${param.logout}" th:text="#{login.logout}">Ви вийшли із системи.</p>
+
+  <form class="form auth-card" th:action="@{/login}" method="post">
+    <label>
+      <span th:text="#{login.username}">Логін</span>
+      <input type="text" name="username" autocomplete="username" required autofocus>
+    </label>
+    <label>
+      <span th:text="#{login.password}">Пароль</span>
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <p><button type="submit" th:text="#{login.submit}">Увійти</button></p>
+  </form>
+
+  <p><span th:text="#{login.noAccount}">Немає акаунта?</span>
+    <a th:href="@{/register}" th:text="#{nav.register}">Реєстрація</a></p>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+</body>
+</html>

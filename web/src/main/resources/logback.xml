@@ -12,6 +12,8 @@
   <logger name="org.flywaydb" level="INFO"/>
   <!-- Hibernate: версія і діалект під час старту (SQL-запити друкує spring.jpa.show-sql) -->
   <logger name="org.hibernate.Version" level="INFO"/>
+  <!-- аудит безпеки: вхід, вихід, реєстрація, відмови в доступі -->
+  <logger name="security.audit" level="INFO"/>
   <root level="WARN">
     <appender-ref ref="STDOUT"/>
   </root>

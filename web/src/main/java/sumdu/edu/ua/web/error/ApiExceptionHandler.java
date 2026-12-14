@@ -20,7 +20,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import sumdu.edu.ua.core.exception.ConflictException;
+import sumdu.edu.ua.core.exception.ForbiddenException;
 import sumdu.edu.ua.core.exception.NotFoundException;
 import sumdu.edu.ua.core.exception.ValidationException;
 
@@ -47,6 +50,17 @@ public class ApiExceptionHandler {
   @ExceptionHandler(NotFoundException.class)
   public ResponseEntity<Map<String, Object>> notFound(NotFoundException e, HttpServletRequest req) {
     return error(HttpStatus.NOT_FOUND, e.getMessage(), req, null);
+  }
+
+  @ExceptionHandler(ForbiddenException.class)
+  public ResponseEntity<Map<String, Object>> forbidden(ForbiddenException e, HttpServletRequest req) {
+    return error(HttpStatus.FORBIDDEN, e.getMessage(), req, null);
+  }
+
+  /** Відмову методного захисту передаємо фільтру Spring Security (він поверне 401/403 у JSON). */
+  @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+  public void security(RuntimeException e) {
+    throw e;
   }
 
   @ExceptionHandler(ConflictException.class)

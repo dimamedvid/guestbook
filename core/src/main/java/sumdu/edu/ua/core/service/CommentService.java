@@ -9,6 +9,7 @@ import sumdu.edu.ua.core.domain.Page;
 import sumdu.edu.ua.core.domain.PageRequest;
 import sumdu.edu.ua.core.domain.User;
 import sumdu.edu.ua.core.exception.ConflictException;
+import sumdu.edu.ua.core.exception.ForbiddenException;
 import sumdu.edu.ua.core.exception.NotFoundException;
 import sumdu.edu.ua.core.exception.ValidationException;
 import sumdu.edu.ua.core.port.CatalogRepositoryPort;
@@ -16,9 +17,8 @@ import sumdu.edu.ua.core.port.CommentRepositoryPort;
 
 /**
  * Бізнес-правила для відгуків:
- * валідація полів, автор відгуку – користувач з таблиці users,
- * видалення відгуку лише протягом 24 годин після створення.
- * @Transactional: пошук/створення користувача і збереження відгуку – одна транзакція.
+ * автор відгуку – користувач, який увійшов у систему;
+ * видалити відгук може адміністратор або сам автор протягом 24 годин після створення.
  */
 @Transactional
 public class CommentService {
@@ -42,12 +42,12 @@ public class CommentService {
     this.clock = clock;
   }
 
-  /** Додає відгук від імені користувача author (якщо такого ще немає – він створюється). */
-  public Comment add(long bookId, String author, String text) {
+  /** Додає відгук від імені користувача username (логін береться з сесії, а не з форми). */
+  public Comment add(long bookId, String username, String text) {
     BookService.requireId(bookId, "bookId");
     requireBook(bookId);
     String t = BookService.requireText(text, "text", MAX_TEXT);
-    User user = users.getOrCreate(author);
+    User user = users.findByUsername(username);
     return comments.add(bookId, user.getId(), t);
   }
 
@@ -66,23 +66,40 @@ public class CommentService {
     return comments.findByUser(userId);
   }
 
+  /** Чи може користувач видалити цей відгук (для кнопки «Видалити» на сторінці). */
+  public boolean canDelete(Comment comment, User actor) {
+    if (actor.isAdmin()) {
+      return true;
+    }
+    return comment.getUserId() != null && comment.getUserId() == actor.getId() && isFresh(comment);
+  }
+
   /**
-   * Видаляє відгук. Дата створення береться з бази, а не від клієнта,
-   * тому правило неможливо обійти підробленим запитом.
+   * Видаляє відгук. Адміністратор видаляє будь-який відгук,
+   * користувач – лише свій і лише протягом 24 годин. Дата створення береться з бази.
    */
-  public Comment delete(long bookId, long commentId) {
+  public Comment delete(long bookId, long commentId, String actorUsername) {
     BookService.requireId(bookId, "bookId");
     BookService.requireId(commentId, "commentId");
     Comment comment = comments.findById(bookId, commentId)
         .orElseThrow(() -> new NotFoundException(
             "Comment " + commentId + " for book " + bookId + " not found"));
+    User actor = users.findByUsername(actorUsername);
 
-    Duration age = Duration.between(comment.getCreatedAt(), clock.instant());
-    if (age.compareTo(DELETE_WINDOW) > 0) {
-      throw new ConflictException("Comment is older than 24 hours and cannot be deleted");
+    if (!actor.isAdmin()) {
+      if (comment.getUserId() == null || comment.getUserId() != actor.getId()) {
+        throw new ForbiddenException("Only the author or an administrator can delete this comment");
+      }
+      if (!isFresh(comment)) {
+        throw new ConflictException("Comment is older than 24 hours and cannot be deleted");
+      }
     }
     comments.delete(bookId, commentId);
     return comment;
+  }
+
+  private boolean isFresh(Comment comment) {
+    return Duration.between(comment.getCreatedAt(), clock.instant()).compareTo(DELETE_WINDOW) <= 0;
   }
 
   private void requireBook(long bookId) {

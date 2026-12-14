@@ -1,6 +1,7 @@
 package sumdu.edu.ua.web.controller;
 
 import java.net.URI;
+import java.security.Principal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +22,8 @@ import sumdu.edu.ua.web.dto.CommentRequest;
  * REST API відгуків (JSON) з лаб. 5, перенесене під /api, бо /books тепер віддає HTML-сторінки.
  *   POST   /api/comments                                 додати відгук (201)
  *   GET    /api/books/{bookId}/comments?page=&size=      відгуки до книги
- *   DELETE /api/books/{bookId}/comments/{commentId}      видалити відгук (204; 409, якщо старший за 24 год)
+ *   DELETE /api/books/{bookId}/comments/{commentId}      видалити відгук (204; 403 – чужий; 409 – свій, але старший за 24 год)
+ * Автор відгуку – користувач з HTTP Basic (Principal), а не поле в JSON.
  */
 @RestController
 public class CommentsApiController {
@@ -34,11 +36,11 @@ public class CommentsApiController {
   }
 
   @PostMapping("/api/comments")
-  public ResponseEntity<Comment> add(@RequestBody CommentRequest req) {
+  public ResponseEntity<Comment> add(@RequestBody CommentRequest req, Principal principal) {
     if (req.bookId() == null) {
       throw new ValidationException("bookId is required");
     }
-    Comment c = comments.add(req.bookId(), req.author(), req.text());
+    Comment c = comments.add(req.bookId(), principal.getName(), req.text());
     log.info("Comment created: id={}, bookId={}, author='{}', length={}",
         c.getId(), c.getBookId(), c.getAuthor(), c.getText().length());
     return ResponseEntity.created(URI.create("/api/books/" + c.getBookId() + "/comments")).body(c);
@@ -52,8 +54,8 @@ public class CommentsApiController {
   }
 
   @DeleteMapping("/api/books/{bookId}/comments/{commentId}")
-  public ResponseEntity<Void> delete(@PathVariable long bookId, @PathVariable long commentId) {
-    Comment c = comments.delete(bookId, commentId);
+  public ResponseEntity<Void> delete(@PathVariable long bookId, @PathVariable long commentId, Principal principal) {
+    Comment c = comments.delete(bookId, commentId, principal.getName());
     log.info("Comment deleted: id={}, bookId={}, author='{}'", commentId, bookId, c.getAuthor());
     return ResponseEntity.noContent().build();
   }

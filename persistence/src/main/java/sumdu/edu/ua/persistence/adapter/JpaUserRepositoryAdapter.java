@@ -31,9 +31,30 @@ public class JpaUserRepositoryAdapter implements UserRepositoryPort {
   }
 
   @Override
+  public Optional<User> findByEmail(String email) {
+    return repo.findByEmail(email).map(EntityMapper::toUser);
+  }
+
+  @Override
+  public Optional<Credentials> findCredentials(String username) {
+    return repo.findByUsername(username)
+        .map(u -> new Credentials(u.getUsername(), u.getPassword(), u.getRole(), u.isVerified()));
+  }
+
+  @Override
   @Transactional
-  public User create(String username, String role) {
-    return EntityMapper.toUser(repo.save(new UserEntity(username, null, role)));
+  public User create(String username, String email, String passwordHash, String role, String verificationCode) {
+    return EntityMapper.toUser(repo.save(new UserEntity(username, email, passwordHash, role, verificationCode)));
+  }
+
+  /** Змінюємо керовану сутність; UPDATE Hibernate виконає під час commit. */
+  @Override
+  @Transactional
+  public Optional<User> confirm(String verificationCode) {
+    return repo.findByVerificationToken(verificationCode).map(u -> {
+      u.markVerified();
+      return EntityMapper.toUser(u);
+    });
   }
 
   @Override

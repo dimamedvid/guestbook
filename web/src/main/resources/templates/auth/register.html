@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!-- Реєстрація: POST /register. Помилки Bean Validation показуються біля полів. -->
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+
+<head th:replace="~{fragments/header :: head(#{title.register})}"></head>
+
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+
+<main>
+  <h1 th:text="#{title.register}">Реєстрація</h1>
+
+  <form class="form auth-card" th:action="@{/register}" th:object="${registerForm}" method="post">
+    <div class="errors" th:if="${#fields.hasGlobalErrors()}">
+      <p th:each="err : ${#fields.globalErrors()}" th:text="${err}">Помилка</p>
+    </div>
+    <label>
+      <span th:text="#{login.username}">Логін</span>
+      <input type="text" th:field="*{username}" th:errorclass="invalid" maxlength="32" autocomplete="username">
+      <span class="muted" th:text="#{register.hint.username}">3–32 символи: латиниця, цифри, . _ -</span>
+      <span class="field-error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">Помилка</span>
+    </label>
+    <label>
+      <span>Email</span>
+      <input type="email" th:field="*{email}" th:errorclass="invalid" maxlength="128" autocomplete="email">
+      <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}">Помилка</span>
+    </label>
+    <label>
+      <span th:text="#{login.password}">Пароль</span>
+      <input type="password" th:field="*{password}" th:errorclass="invalid" autocomplete="new-password">
+      <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">Помилка</span>
+    </label>
+    <label>
+      <span th:text="#{register.confirmPassword}">Повторіть пароль</span>
+      <input type="password" th:field="*{confirmPassword}" autocomplete="new-password">
+      <span class="field-error" th:if="${#fields.hasErrors('confirmPasswordValid')}" th:errors="*{confirmPasswordValid}">Паролі не збігаються</span>
+    </label>
+    <p><button type="submit" th:text="#{register.submit}">Зареєструватися</button></p>
+  </form>
+
+  <p><span th:text="#{register.haveAccount}">Вже є акаунт?</span>
+    <a th:href="@{/login}" th:text="#{nav.login}">Увійти</a></p>
+</main>
+
+<footer th:replace="~{fragments/header :: footer}"></footer>
+</body>
+</html>

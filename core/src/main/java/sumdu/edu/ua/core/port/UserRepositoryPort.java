@@ -10,11 +10,21 @@ public interface UserRepositoryPort {
 
   Optional<User> findByUsername(String username);
 
-  /** Новий користувач без пароля (пароль зʼявиться разом зі Spring Security). */
-  User create(String username, String role);
+  Optional<User> findByEmail(String email);
+
+  /** Дані для входу: логін, хеш пароля, роль, чи підтверджено акаунт. */
+  Optional<Credentials> findCredentials(String username);
+
+  /** Новий користувач з уже захешованим паролем і кодом підтвердження. */
+  User create(String username, String email, String passwordHash, String role, String verificationCode);
+
+  /** Підтверджує акаунт за кодом із листа і стирає код; порожньо, якщо код невідомий. */
+  Optional<User> confirm(String verificationCode);
 
   /** Усі користувачі за алфавітом разом з кількістю їхніх відгуків. */
   List<UserStats> findAllWithCommentCount();
 
   record UserStats(User user, long comments) {}
+
+  record Credentials(String username, String passwordHash, String role, boolean verified) {}
 }

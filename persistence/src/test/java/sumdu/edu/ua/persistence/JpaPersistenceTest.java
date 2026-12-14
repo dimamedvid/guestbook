@@ -39,7 +39,7 @@ class JpaPersistenceTest {
   @Test
   void flywayAppliedBothMigrationsWithSeedData() {
     assertThat(jdbc.queryForList("select \"version\" from \"flyway_schema_history\" where \"success\" and \"version\" is not null order by \"installed_rank\"", String.class))
-        .containsExactly("1", "2");
+        .containsExactly("1", "2", "3");
     assertThat(books.count()).isEqualTo(12);
     assertThat(users.count()).isEqualTo(3);
     assertThat(comments.count()).isEqualTo(5);
@@ -57,7 +57,7 @@ class JpaPersistenceTest {
   @Test
   void addCommentLinksBookAndUser() {
     long bookId = catalog.add("Нова", "Автор", 2020).getId();
-    long userId = userAdapter.create("tester", "USER").getId();
+    long userId = userAdapter.create("tester", "tester@test.local", "{bcrypt}x", "USER", "code-1").getId();
     var c = commentAdapter.add(bookId, userId, "текст");
     assertThat(c.getAuthor()).isEqualTo("tester");
     assertThat(c.getBookTitle()).isEqualTo("Нова");
@@ -90,6 +90,21 @@ class JpaPersistenceTest {
     assertThat(page.getTotal()).isEqualTo(2);
     assertThat(page.getItems()).extracting("title").containsExactly("Intermezzo", "Тіні забутих предків");
     assertThat(catalog.search(null, new PageRequest(1, 5, "title")).getItems()).hasSize(5);
+  }
+
+  @Test
+  void seedUsersAreVerifiedAndConfirmWorksOnce() {
+    var admin = userAdapter.findCredentials("admin").orElseThrow();
+    assertThat(admin.verified()).isTrue();
+    assertThat(admin.role()).isEqualTo("ADMIN");
+    assertThat(admin.passwordHash()).startsWith("$2a$10$");
+
+    userAdapter.create("newbie", "newbie@test.local", "{bcrypt}x", "USER", "code-42");
+    assertThat(userAdapter.findCredentials("newbie").orElseThrow().verified()).isFalse();
+    assertThat(userAdapter.confirm("code-42")).isPresent();
+    assertThat(userAdapter.findCredentials("newbie").orElseThrow().verified()).isTrue();
+    assertThat(userAdapter.confirm("code-42")).isEmpty();
+    assertThat(userAdapter.findByEmail("newbie@test.local")).isPresent();
   }
 
   @Test

@@ -46,6 +46,21 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-freemarker</artifactId>
     </dependency>
+    <!-- Spring Security: вхід, ролі, захист маршрутів, BCrypt -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <!-- sec:authorize і sec:authentication у шаблонах Thymeleaf -->
+    <dependency>
+      <groupId>org.thymeleaf.extras</groupId>
+      <artifactId>thymeleaf-extras-springsecurity6</artifactId>
+    </dependency>
+    <!-- @Valid, @NotBlank, @Email, @Size для форми реєстрації -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
     <!-- JavaMailSender: надсилання листів через SMTP (Gmail) -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -66,6 +81,12 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- @WithMockUser, csrf(), formLogin() у тестах MockMvc -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- Вбудований SMTP-сервер для тестів: лист реально надсилається і перевіряється без Gmail -->

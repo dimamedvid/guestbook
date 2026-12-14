@@ -1,6 +1,7 @@
 package sumdu.edu.ua.web.service;
 
 import java.util.List;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import sumdu.edu.ua.config.CatalogProperties;
 import sumdu.edu.ua.core.domain.Book;
@@ -28,6 +29,8 @@ public class BookPageService {
     this.catalog = catalog;
   }
 
+  /** Сторінку книги бачать лише ті, хто увійшов (другий рубіж після правил SecurityConfig). */
+  @PreAuthorize("isAuthenticated()")
   public BookPage load(long bookId) {
     Book book = books.get(bookId); // 404, якщо книги немає
     List<Comment> list = comments.list(bookId, 0, catalog.commentsPageSize()).getItems();
