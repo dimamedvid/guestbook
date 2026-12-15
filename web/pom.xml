@@ -46,6 +46,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-freemarker</artifactId>
     </dependency>
+    <!-- AOP: аспекти логування і вимірювання часу сервісів (лаб. 10) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-aop</artifactId>
+    </dependency>
     <!-- Spring Security: вхід, ролі, захист маршрутів, BCrypt -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -100,6 +105,26 @@
 
   <build>
     <plugins>
+      <!-- Інтеграційні тести *IT.java (лаб. 10) запускає Failsafe на фазах integration-test і verify,
+           тобто під час mvn verify / mvn install (Surefire запускає лише *Test.java) -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <version>3.2.5</version>
+        <configuration>
+          <!-- після repackage jar стає Spring Boot jar, тому тести беруть класи з target/classes -->
+          <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+          <argLine>-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading</argLine>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
       <!-- mvn -pl web spring-boot:run; також пакує виконуваний jar -->
       <plugin>
         <groupId>org.springframework.boot</groupId>

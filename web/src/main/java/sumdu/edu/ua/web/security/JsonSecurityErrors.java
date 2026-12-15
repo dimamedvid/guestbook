@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Помилки безпеки для REST API у тому ж JSON-форматі, що й ApiExceptionHandler:
+ * Помилки безпеки для REST API у тому ж JSON-форматі, що й GlobalApiExceptionHandler:
  *   401 – запит без логіна/пароля або з неправильними (WWW-Authenticate: Basic);
  *   403 – користувач увійшов, але його роль не дозволяє дію.
  */
@@ -48,11 +48,10 @@ public class JsonSecurityErrors implements AuthenticationEntryPoint, AccessDenie
 
   private void write(HttpServletResponse resp, HttpServletRequest req, HttpStatus status, String message) throws IOException {
     Map<String, Object> body = new LinkedHashMap<>();
-    body.put("timestamp", Instant.now().toString());
+    body.put("error", message);
     body.put("status", status.value());
-    body.put("error", status.getReasonPhrase());
-    body.put("message", message);
     body.put("path", req.getRequestURI());
+    body.put("timestamp", Instant.now().toString());
     resp.setStatus(status.value());
     resp.setContentType(MediaType.APPLICATION_JSON_VALUE);
     resp.setCharacterEncoding("UTF-8");

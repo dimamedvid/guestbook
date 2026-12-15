@@ -137,13 +137,18 @@ class ThymeleafTest {
 
     String html = mvc.perform(get("/books/1")).andReturn().getResponse().getContentAsString();
     org.assertj.core.api.Assertions.assertThat(html).contains(text);
-    // id відгуку беремо з форми видалення, яка йде одразу після його тексту
+    // форма видалення йде одразу після тексту відгуку: беремо з неї commentId і createdAt
     String after = html.substring(html.indexOf(text));
-    String deleteId = after.replaceAll("(?s)^.*?/books/1/comments/(\\d+)/delete.*$", "$1");
+    org.assertj.core.api.Assertions.assertThat(after).contains("action=\"/comments/delete\"");
+    String commentId = after.replaceAll("(?s)^.*?name=\"commentId\" value=\"(\\d+)\".*$", "$1");
+    String createdAt = after.replaceAll("(?s)^.*?name=\"createdAt\" value=\"([^\"]+)\".*$", "$1");
 
-    mvc.perform(post("/books/1/comments/" + deleteId + "/delete").with(csrf()))
+    mvc.perform(post("/comments/delete").with(csrf())
+            .param("bookId", "1").param("commentId", commentId).param("createdAt", createdAt))
         .andExpect(redirectedUrl("/books/1"))
         .andExpect(flash().attribute("flash", "flash.commentDeleted"));
+    org.assertj.core.api.Assertions.assertThat(
+        mvc.perform(get("/books/1")).andReturn().getResponse().getContentAsString()).doesNotContain(text);
   }
 
   @Test

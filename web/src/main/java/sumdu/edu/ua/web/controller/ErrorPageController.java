@@ -20,6 +20,15 @@ public class ErrorPageController {
     return "error";
   }
 
+  /**
+   * Сторінка, на яку ViewExceptionHandler робить redirect при порушенні бізнес-правил.
+   * Статус і текст приходять у flash-атрибутах; без них (сторінку відкрили напряму) – на каталог.
+   */
+  @RequestMapping("/error-page")
+  public String errorPage(Model model) {
+    return model.containsAttribute("detail") ? "error" : "redirect:/books";
+  }
+
   @RequestMapping("/404")
   public String notFound(Model model, HttpServletResponse resp) {
     resp.setStatus(HttpServletResponse.SC_NOT_FOUND);

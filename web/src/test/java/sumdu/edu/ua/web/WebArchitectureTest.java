@@ -73,7 +73,7 @@ class WebArchitectureTest {
         .that().resideInAPackage("..core..")
         .should().dependOnClassesThat()
         .resideInAPackage("org.springframework..")
-        .because("core services become beans through @Bean in CoreConfig, not through annotations")
+        .because("core services become beans through @Bean in ServiceConfig, not through annotations")
         .check(classes);
   }
 

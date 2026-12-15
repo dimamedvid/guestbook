@@ -77,6 +77,12 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
           <version>3.2.5</version>
+          <configuration>
+            <!-- Mockito (лаб. 10) створює моки через Byte Buddy. Версія з Spring Boot 3.3 офіційно знає Java до 23,
+                 тому для JDK 24+ (у мене JDK 27) дозволяємо їй працювати з новішими версіями class-файлів,
+                 а підключення агента Mockito робимо явним, без попереджень JDK. -->
+            <argLine>-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading</argLine>
+          </configuration>
         </plugin>
         <plugin>
           <groupId>org.springframework.boot</groupId>

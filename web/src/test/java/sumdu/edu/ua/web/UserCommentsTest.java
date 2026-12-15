@@ -118,7 +118,7 @@ class UserCommentsTest {
 
   @Test
   void coreServicesAreTransactionalProxies() {
-    // @Transactional (jakarta.transaction) на класах core: Spring створив проксі навколо бінів з CoreConfig
+    // @Transactional (jakarta.transaction) на класах core: Spring створив проксі навколо бінів з ServiceConfig
     assertThat(AopUtils.isAopProxy(bookService)).isTrue();
     assertThat(AopUtils.isAopProxy(commentService)).isTrue();
     assertThat(AopUtils.isAopProxy(userService)).isTrue();

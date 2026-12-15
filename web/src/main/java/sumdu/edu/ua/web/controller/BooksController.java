@@ -1,5 +1,6 @@
 package sumdu.edu.ua.web.controller;
 
+import java.security.Principal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
@@ -14,8 +15,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import sumdu.edu.ua.config.CatalogProperties;
 import sumdu.edu.ua.core.domain.Book;
+import sumdu.edu.ua.core.domain.Comment;
 import sumdu.edu.ua.core.exception.ValidationException;
 import sumdu.edu.ua.core.service.BookService;
+import sumdu.edu.ua.core.service.CommentService;
 import sumdu.edu.ua.web.form.BookForm;
 import sumdu.edu.ua.web.form.CommentForm;
 import sumdu.edu.ua.web.mail.MailService;
@@ -28,6 +31,8 @@ import sumdu.edu.ua.web.service.BookPageService;
  *   GET  /books/add                     book-form.html      форма додавання
  *   POST /books/add                     redirect:/books     збереження + лист адміністратору (або форма з помилками)
  *   GET  /books/{id}                    book-comments.html  книга з відгуками
+ *   POST /books/{id}/comments           redirect:/books/{id} додати відгук (автор – поточний користувач)
+ * Видалення відгуку – у CommentsController (POST /comments/delete).
  *   GET  /books/{id}/edit               book-form.html      форма редагування (ADMIN)
  *   POST /books/{id}/edit               redirect:/books/{id} зберегти зміни (ADMIN)
  *   POST /books/{id}/delete             redirect:/books     видалити книгу разом з відгуками (ADMIN)
@@ -41,12 +46,15 @@ public class BooksController {
   private final BookPageService pages;
   private final CatalogProperties catalog;
   private final MailService mail;
+  private final CommentService comments;
 
-  public BooksController(BookService books, BookPageService pages, CatalogProperties catalog, MailService mail) {
+  public BooksController(BookService books, BookPageService pages, CatalogProperties catalog,
+                         MailService mail, CommentService comments) {
     this.books = books;
     this.pages = pages;
     this.catalog = catalog;
     this.mail = mail;
+    this.comments = comments;
   }
 
   @GetMapping
@@ -107,6 +115,32 @@ public class BooksController {
       errors.reject("error.invalid", new Object[] {e.getMessage()}, e.getMessage());
       return "book-form";
     }
+  }
+
+  /** Новий відгук. Текст перевіряє CommentService (InvalidCommentException) – помилка показується біля поля. */
+  @PostMapping("/{id}/comments")
+  public String addComment(@PathVariable long id,
+                           @ModelAttribute("commentForm") CommentForm form, BindingResult errors,
+                           Model model, RedirectAttributes redirect, Principal principal) {
+    if (form.getText() == null || form.getText().isBlank()) {
+      errors.rejectValue("text", "error.required");
+    }
+    if (!errors.hasErrors()) {
+      try {
+        Comment c = comments.add(id, principal.getName(), form.getText());
+        log.info("Comment created: id={}, bookId={}, author='{}', length={}",
+            c.getId(), id, c.getAuthor(), c.getText().length());
+        redirect.addFlashAttribute("flash", "flash.commentAdded");
+        return "redirect:/books/" + id;
+      } catch (ValidationException e) {
+        errors.rejectValue("text", "error.invalid", new Object[] {e.getMessage()}, e.getMessage());
+      }
+    }
+    // показуємо ту саму сторінку з помилкою біля поля
+    var page = pages.load(id);
+    model.addAttribute("book", page.book());
+    model.addAttribute("comments", page.comments());
+    return "book-comments";
   }
 
   @GetMapping("/{id}/edit")

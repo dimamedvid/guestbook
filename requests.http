@@ -1,4 +1,4 @@
-### Лабораторна 9: Spring Security.
+### Лабораторна 10: винятки, AOP і тестування (запити з лаб. 9 нижче теж працюють).
 ### HTML-сторінки відкривайте в браузері (потрібен вхід через /login).
 ### REST API захищене HTTP Basic: без логіна – 401, з роллю USER на зміну даних – 403.
 ### Користувачі: admin / admin123 (ADMIN), dmytro / user123 (USER)
@@ -42,3 +42,23 @@ Content-Type: application/json
 ### ADMIN: видалити книгу разом з відгуками (204)
 DELETE http://localhost:8080/api/books/12
 Authorization: Basic poto7 123456
+
+### ---------- Лаб. 10: POST /comments/delete ----------
+### Для Postman і цього файлу – HTTP Basic (CSRF-токен з Basic не потрібен).
+### Помилки повертає GlobalApiExceptionHandler у форматі {"error": "..."}.
+
+### Некоректні id: 400 {"error": "Некоректний ідентифікатор книги або коментаря"}
+POST http://localhost:8080/comments/delete?bookId=0&commentId=-5&createdAt=2026-12-14T10:00:00Z
+Authorization: Basic dmytro user123
+
+### Старий відгук (з міграції V2, 02.11.2026): 400 {"error": "Коментар створено більше ніж 24 години тому ..."}
+POST http://localhost:8080/comments/delete?bookId=1&commentId=1&createdAt=2026-11-02T16:20:00Z
+Authorization: Basic dmytro user123
+
+### Немає дати створення: 400 {"error": "Не вказано дату створення коментаря"}
+POST http://localhost:8080/comments/delete?bookId=1&commentId=1
+Authorization: Basic dmytro user123
+
+### Немає книги: 404 {"error": "Книгу з id=999 не знайдено"}
+POST http://localhost:8080/comments/delete?bookId=999&commentId=1&createdAt=2026-12-14T10:00:00Z
+Authorization: Basic dmytro user123

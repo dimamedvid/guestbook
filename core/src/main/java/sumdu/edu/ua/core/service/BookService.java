@@ -8,7 +8,7 @@ import sumdu.edu.ua.core.domain.Book;
 import sumdu.edu.ua.core.domain.Page;
 import sumdu.edu.ua.core.domain.PageRequest;
 import sumdu.edu.ua.core.domain.User;
-import sumdu.edu.ua.core.exception.NotFoundException;
+import sumdu.edu.ua.core.exception.BookNotFoundException;
 import sumdu.edu.ua.core.exception.ValidationException;
 import sumdu.edu.ua.core.port.CatalogRepositoryPort;
 
@@ -53,7 +53,7 @@ public class BookService {
   public Book get(long id) {
     requireId(id, "id");
     return repo.findById(id)
-        .orElseThrow(() -> new NotFoundException("Book " + id + " not found"));
+        .orElseThrow(() -> new BookNotFoundException(id));
   }
 
   @RolesAllowed(User.ROLE_ADMIN)
@@ -72,7 +72,7 @@ public class BookService {
     String a = requireText(author, "author", 255);
     requireYear(pubYear);
     return repo.update(id, t, a, pubYear)
-        .orElseThrow(() -> new NotFoundException("Book " + id + " not found"));
+        .orElseThrow(() -> new BookNotFoundException(id));
   }
 
   /** Видаляє книгу (D у CRUD). Відгуки видаляються каскадом (CascadeType.ALL + ON DELETE CASCADE). */
@@ -80,7 +80,7 @@ public class BookService {
   public void delete(long id) {
     requireId(id, "id");
     if (!repo.delete(id)) {
-      throw new NotFoundException("Book " + id + " not found");
+      throw new BookNotFoundException(id);
     }
   }
 

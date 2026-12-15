@@ -22,7 +22,7 @@ import sumdu.edu.ua.web.dto.CommentRequest;
  * REST API відгуків (JSON) з лаб. 5, перенесене під /api, бо /books тепер віддає HTML-сторінки.
  *   POST   /api/comments                                 додати відгук (201)
  *   GET    /api/books/{bookId}/comments?page=&size=      відгуки до книги
- *   DELETE /api/books/{bookId}/comments/{commentId}      видалити відгук (204; 403 – чужий; 409 – свій, але старший за 24 год)
+ *   DELETE /api/books/{bookId}/comments/{commentId}      видалити відгук (204; 403 – чужий; 400 – старший за 24 год)
  * Автор відгуку – користувач з HTTP Basic (Principal), а не поле в JSON.
  */
 @RestController
@@ -54,8 +54,10 @@ public class CommentsApiController {
   }
 
   @DeleteMapping("/api/books/{bookId}/comments/{commentId}")
-  public ResponseEntity<Void> delete(@PathVariable long bookId, @PathVariable long commentId, Principal principal) {
-    Comment c = comments.delete(bookId, commentId, principal.getName());
+  public ResponseEntity<Void> delete(@PathVariable long bookId, @PathVariable long commentId) {
+    // клієнт API дату не передає, тому беремо її з БД; усі правила перевіряє CommentService.delete
+    Comment c = comments.get(bookId, commentId);
+    comments.delete(bookId, commentId, c.getCreatedAt());
     log.info("Comment deleted: id={}, bookId={}, author='{}'", commentId, bookId, c.getAuthor());
     return ResponseEntity.noContent().build();
   }

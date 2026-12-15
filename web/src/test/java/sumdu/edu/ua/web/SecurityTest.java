@@ -51,6 +51,7 @@ class SecurityTest {
   @Autowired PasswordEncoder encoder;
   @Autowired BookService bookService;
   @Autowired MailService mailService;
+  @Autowired sumdu.edu.ua.core.service.CommentService commentService;
 
   // ---------- гість ----------
 
@@ -95,6 +96,22 @@ class SecurityTest {
         .andExpect(unauthenticated())
         .andExpect(redirectedUrl("/login?error"));
     mvc.perform(logout()).andExpect(redirectedUrl("/login?logout"));
+  }
+
+  @Test
+  void commentDeleteWorksFromPostmanWithBasicAuthWithoutCsrf() throws Exception {
+    mvc.perform(post("/comments/delete").with(httpBasic("dmytro", "user123"))
+            .param("bookId", "1").param("commentId", "1").param("createdAt", "2026-11-02T16:20:00Z"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.error").value("Коментар створено більше ніж 24 години тому і не може бути видалений"));
+    // без логіна – 401, а не redirect на форму входу (Postman не вміє форми)
+    mvc.perform(post("/comments/delete").header("Authorization", "Basic " +
+            java.util.Base64.getEncoder().encodeToString("dmytro:wrong".getBytes())).param("bookId", "1"))
+        .andExpect(status().isUnauthorized());
+    // сесійний запит без CSRF-токена, як і раніше, відхиляється
+    mvc.perform(post("/comments/delete").with(org.springframework.security.test.web.servlet.request
+            .SecurityMockMvcRequestPostProcessors.user("dmytro").roles("USER")).param("bookId", "1"))
+        .andExpect(status().isForbidden());
   }
 
   @Test
@@ -193,10 +210,13 @@ class SecurityTest {
   @Test
   @WithMockUser(username = "olena", roles = "USER")
   void userCannotDeleteSomeoneElsesComment() throws Exception {
-    // відгук 1 (Кобзар) належить dmytro
-    mvc.perform(post("/books/1/comments/1/delete").with(csrf()))
+    // свіжий відгук dmytro; olena намагається його видалити
+    var c = commentService.add(1, "dmytro", "Відгук dmytro " + UUID.randomUUID());
+    mvc.perform(post("/comments/delete").with(csrf())
+            .param("bookId", "1").param("commentId", String.valueOf(c.getId()))
+            .param("createdAt", c.getCreatedAt().toString()))
         .andExpect(status().isForbidden())
-        .andExpect(view().name("error"));
+        .andExpect(jsonPath("$.error").value("Видалити коментар може лише його автор або адміністратор"));
   }
 
   @Test

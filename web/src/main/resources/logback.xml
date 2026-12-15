@@ -14,6 +14,12 @@
   <logger name="org.hibernate.Version" level="INFO"/>
   <!-- аудит безпеки: вхід, вихід, реєстрація, відмови в доступі -->
   <logger name="security.audit" level="INFO"/>
+  <!-- AOP (лаб. 10): виклики CommentService.delete і час роботи сервісів.
+       ServiceTimingAspect на DEBUG пише час кожного виклику сервісу; щоб лишити лише повільні (WARN), поставте INFO. -->
+  <logger name="sumdu.edu.ua.web.aop.CommentServiceLoggingAspect" level="INFO"/>
+  <logger name="sumdu.edu.ua.web.aop.ServiceTimingAspect" level="DEBUG"/>
+  <logger name="sumdu.edu.ua.core.service" level="INFO"/>
+  <logger name="sumdu.edu.ua.web.error" level="INFO"/>
   <root level="WARN">
     <appender-ref ref="STDOUT"/>
   </root>

@@ -13,6 +13,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import sumdu.edu.ua.web.security.JsonSecurityErrors;
 import sumdu.edu.ua.web.security.LoggingAccessDeniedHandler;
 
@@ -26,6 +28,7 @@ import java.util.Map;
  *     гість отримує 401 JSON, користувач без потрібної ролі – 403 JSON;
  *  2) усе інше – HTML-сторінки: форма входу /login, сесія, CSRF-токен у формах,
  *     гість перенаправляється на /login, порушення прав – сторінка /403.
+ *     Додатково приймається HTTP Basic (для перевірки POST /comments/delete з Postman, лаб. 10).
  *
  * Ролі: ADMIN – повний доступ; USER – перегляд книг і відгуків, свої відгуки;
  * гість – лише вхід, реєстрація і підтвердження акаунта.
@@ -71,12 +74,12 @@ public class SecurityConfig {
             // статичні ресурси і сторінки для гостей
             .requestMatchers("/css/**", "/js/**", "/images/**", "/img/**", "/favicon.ico").permitAll()
             .requestMatchers("/login", "/register", "/confirm").permitAll()
-            .requestMatchers("/403", "/404", "/error").permitAll()
+            .requestMatchers("/403", "/404", "/error", "/error-page").permitAll()
             // адміністрування
             .requestMatchers("/h2-console/**", "/mail/**").hasRole(ADMIN)
             .requestMatchers(HttpMethod.GET, "/books/add", "/books/*/edit").hasRole(ADMIN)
             // відгуки: писати і видаляти свої може USER, будь-які – ADMIN (правило автора перевіряє core)
-            .requestMatchers(HttpMethod.POST, "/books/*/comments", "/books/*/comments/*/delete").hasAnyRole(USER, ADMIN)
+            .requestMatchers(HttpMethod.POST, "/books/*/comments", "/comments/delete").hasAnyRole(USER, ADMIN)
             // перегляд каталогу
             .requestMatchers(HttpMethod.GET, "/books/**", "/users/**").hasAnyRole(USER, ADMIN)
             // решта дій з книгами (POST /books/add, /books/{id}/edit, /books/{id}/delete) – лише ADMIN
@@ -92,9 +95,21 @@ public class SecurityConfig {
             .logoutUrl("/logout")
             .logoutSuccessUrl("/login?logout")
             .permitAll())
-        .exceptionHandling(e -> e.accessDeniedHandler(accessDenied))
-        // H2 Console працює у фреймах і надсилає форми без нашого CSRF-токена
-        .csrf(csrf -> csrf.ignoringRequestMatchers("/h2-console/**"))
+        // гість на сторінці завжди йде на форму входу (навіть якщо ввімкнено httpBasic);
+        // неправильний логін/пароль у заголовку Basic, як і раніше, дає 401
+        .exceptionHandling(e -> e
+            .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/login"))
+            .accessDeniedHandler(accessDenied))
+        // HTTP Basic і для сторінок: так POST /comments/delete можна перевірити з Postman (лаб. 10)
+        .httpBasic(basic -> { })
+        // CSRF-токен не потрібен: H2 Console (працює у фреймах) і запити з заголовком Authorization: Basic –
+        // браузер сам такий заголовок не додає, тому підробити запит з чужого сайту не вийде
+        .csrf(csrf -> csrf.ignoringRequestMatchers(
+            new AntPathRequestMatcher("/h2-console/**"),
+            request -> {
+              String auth = request.getHeader("Authorization");
+              return auth != null && auth.startsWith("Basic ");
+            }))
         .headers(h -> h.frameOptions(f -> f.sameOrigin()));
     return http.build();
   }

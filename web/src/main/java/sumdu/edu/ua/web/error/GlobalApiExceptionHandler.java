@@ -22,25 +22,53 @@ import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import sumdu.edu.ua.core.exception.BookNotFoundException;
+import sumdu.edu.ua.core.exception.CommentTooOldException;
 import sumdu.edu.ua.core.exception.ConflictException;
+import sumdu.edu.ua.core.exception.InvalidCommentDeleteException;
 import sumdu.edu.ua.core.exception.ForbiddenException;
 import sumdu.edu.ua.core.exception.NotFoundException;
 import sumdu.edu.ua.core.exception.ValidationException;
+import sumdu.edu.ua.web.controller.CommentsController;
 
 /**
- * Обробка помилок REST API (/api/...): відповідь у JSON.
- * @RestControllerAdvice(annotations = RestController.class) діє лише на REST-контролери;
- * помилки HTML-сторінок обробляє ViewExceptionHandler. @ExceptionHandler
- * визначає, який HTTP-статус повернути. Формат відповіді однаковий:
- *   {"timestamp": "...", "status": 404, "error": "Not Found", "message": "...", "path": "/books/999"}
+ * Глобальний обробник винятків для REST: перетворює винятки з core на HTTP-відповіді у JSON.
+ * Діє на всі @RestController (/api/...) і на CommentsController (POST /comments/delete).
+ * Помилки HTML-сторінок обробляє ViewExceptionHandler.
+ *
+ * Формат відповіді однаковий для всіх помилок:
+ *   {"error": "Коментар створено більше ніж 24 години тому і не може бути видалений",
+ *    "status": 400, "path": "/comments/delete", "timestamp": "..."}
  * Логування: WARN для 4xx, ERROR зі стектрейсом для 5xx.
  */
-@RestControllerAdvice(annotations = RestController.class)
+@RestControllerAdvice(annotations = RestController.class, assignableTypes = CommentsController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
-public class ApiExceptionHandler {
-  private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+public class GlobalApiExceptionHandler {
+  private static final Logger log = LoggerFactory.getLogger(GlobalApiExceptionHandler.class);
 
-  // --- помилки бізнес-логіки з core ---
+  // --- винятки видалення відгуку (лаб. 10) ---
+
+  /** Некоректні id або немає дати створення. */
+  @ExceptionHandler(InvalidCommentDeleteException.class)
+  public ResponseEntity<Map<String, Object>> invalidDelete(InvalidCommentDeleteException e, HttpServletRequest req) {
+    log.info("Invalid comment delete request: {}", e.getMessage());
+    return error(HttpStatus.BAD_REQUEST, e.getMessage(), req, null);
+  }
+
+  /** Відгук старший за 24 години. */
+  @ExceptionHandler(CommentTooOldException.class)
+  public ResponseEntity<Map<String, Object>> tooOld(CommentTooOldException e, HttpServletRequest req) {
+    log.info("Comment too old to delete: {}", e.getMessage());
+    return error(HttpStatus.BAD_REQUEST, e.getMessage(), req, null);
+  }
+
+  @ExceptionHandler(BookNotFoundException.class)
+  public ResponseEntity<Map<String, Object>> bookNotFound(BookNotFoundException e, HttpServletRequest req) {
+    log.info("Book not found: {}", e.getMessage());
+    return error(HttpStatus.NOT_FOUND, e.getMessage(), req, null);
+  }
+
+  // --- інші помилки бізнес-логіки з core ---
 
   @ExceptionHandler(ValidationException.class)
   public ResponseEntity<Map<String, Object>> validation(ValidationException e, HttpServletRequest req) {
@@ -73,12 +101,12 @@ public class ApiExceptionHandler {
   /** /books/abc або ?page=abc: значення не перетворюється в число. */
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   public ResponseEntity<Map<String, Object>> typeMismatch(MethodArgumentTypeMismatchException e, HttpServletRequest req) {
-    return error(HttpStatus.BAD_REQUEST, e.getName() + " must be a number", req, null);
+    return error(HttpStatus.BAD_REQUEST, "Некоректне значення параметра " + e.getName(), req, null);
   }
 
   @ExceptionHandler(MissingServletRequestParameterException.class)
   public ResponseEntity<Map<String, Object>> missingParam(MissingServletRequestParameterException e, HttpServletRequest req) {
-    return error(HttpStatus.BAD_REQUEST, e.getParameterName() + " is required", req, null);
+    return error(HttpStatus.BAD_REQUEST, "Не вказано параметр " + e.getParameterName(), req, null);
   }
 
   /** @RequestBody: порожнє тіло або некоректний JSON. */
@@ -118,11 +146,10 @@ public class ApiExceptionHandler {
       log.warn("{} {} -> {} {}", req.getMethod(), req.getRequestURI(), status.value(), message);
     }
     Map<String, Object> body = new LinkedHashMap<>();
-    body.put("timestamp", Instant.now().toString());
+    body.put("error", message);
     body.put("status", status.value());
-    body.put("error", status.getReasonPhrase());
-    body.put("message", message);
     body.put("path", req.getRequestURI());
+    body.put("timestamp", Instant.now().toString());
     return ResponseEntity.status(status).body(body);
   }
 }

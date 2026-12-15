@@ -24,10 +24,13 @@
       <!-- автор – користувач з таблиці users; посилання веде на всі його відгуки -->
       <a th:if="${c.userId != null}" th:href="@{/users/{uid}/comments(uid=${c.userId})}"><b th:text="${c.author}">dmytro</b></a><b th:if="${c.userId == null}" th:text="#{comments.deletedUser}">(видалений користувач)</b>: <span th:text="${c.text}">Чудова книга</span>
       <span class="muted" th:text="${#temporals.format(c.createdAt, 'dd.MM.yyyy HH:mm')}">13.12.2026 16:00</span>
-      <!-- HTML-форма вміє лише GET і POST, тому видалення – окремий POST-маршрут -->
-      <!-- кнопку бачать адміністратор і автор свіжого відгуку (правило з CommentService.canDelete) -->
+      <!-- видалення: POST /comments/delete з bookId, commentId і датою створення (лаб. 10);
+           кнопку бачать адміністратор і автор свіжого відгуку (правило з CommentService.canDelete) -->
       <form th:if="${currentUser != null and @commentService.canDelete(c, currentUser)}"
-            th:action="@{/books/{id}/comments/{cid}/delete(id=${book.id},cid=${c.id})}" method="post" style="display:inline">
+            th:action="@{/comments/delete}" method="post" style="display:inline">
+        <input type="hidden" name="bookId" th:value="${book.id}">
+        <input type="hidden" name="commentId" th:value="${c.id}">
+        <input type="hidden" name="createdAt" th:value="${c.createdAt}">
         <button type="submit" class="link" th:text="#{comments.delete}">Видалити</button>
       </form>
     </li>
