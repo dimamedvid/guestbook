@@ -1,0 +1,10 @@
+# Що НЕ копіювати в Docker-образ: результати збірки, локальні бази H2, налаштування IDE, Git
+**/target/
+**/data/
+data-*/
+.idea/
+*.iml
+.git/
+.github/
+*.md
+requests.http

@@ -268,6 +268,25 @@ class SecurityTest {
         .andExpect(status().isCreated());
   }
 
+  // ---------- Actuator (комплексна лабораторна) ----------
+
+  @Test
+  void actuatorHealthAndInfoArePublicMetricsOnlyForAdmin() throws Exception {
+    mvc.perform(get("/actuator/health"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("UP"))
+        .andExpect(jsonPath("$.components").doesNotExist());   // show-details: never
+    mvc.perform(get("/actuator/info"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.app.name").value("Каталог книг (BookApp)"));
+    mvc.perform(get("/actuator/metrics")).andExpect(status().is3xxRedirection());
+    mvc.perform(get("/actuator/metrics").with(httpBasic("dmytro", "user123"))).andExpect(status().isForbidden());
+    mvc.perform(get("/actuator/metrics/http.server.requests").with(httpBasic("admin", "admin123")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("http.server.requests"));
+    mvc.perform(get("/actuator/env").with(httpBasic("admin", "admin123"))).andExpect(status().isNotFound());
+  }
+
   // ---------- сторінки помилок ----------
 
   @Test

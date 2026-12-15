@@ -1,106 +1,132 @@
-# Лабораторна робота 10: винятки, AOP і тестування
+# Комплексна лабораторна робота: Spring Boot на Render
 
-Курс «Сучасні фреймворки програмування». Каталог книг з лабораторної 9.
-На прикладі видалення відгуку: валідація і власні винятки в core, глобальний обробник у web,
-аспекти AOP для логування, юніт-тести з Mockito та інтеграційні тести з MockMvc.
+Курс «Сучасні фреймворки програмування». Каталог книг з лабораторних 1–10,
+підготовлений до розгортання в хмарі: Docker-образ, керована PostgreSQL на Render,
+конфігурація через змінні середовища, Spring Boot Actuator, GitHub Actions.
 
-## Видалення відгуку
+## Інфраструктура
 
 ```
-POST /comments/delete   bookId, commentId, createdAt (ISO, напр. 2026-12-14T10:00:00Z)
-  CommentsController  ->  [ServiceTimingAspect -> CommentServiceLoggingAspect]  ->  CommentService.delete  ->  repo.delete
-                                                  виняток  ->  GlobalApiExceptionHandler  ->  JSON {"error": "..."}
+ GitHub (dimamedvid/guestbook)
+   гілка predeploy ──push──> GitHub Actions: PostgreSQL у контейнері, mvn verify (122 тести), JAR-артефакт
+                               │ тести пройшли
+                               ▼
+   гілка deploy  <──fast-forward── job promote-to-deploy
+       │ Render бачить новий коміт
+       ▼
+ Render Web Service (Docker): збирає образ з Dockerfile, запускає контейнер
+       │ SPRING_DATASOURCE_URL / USERNAME / PASSWORD (Internal URL, приватна мережа Render)
+       ▼
+ Render PostgreSQL (керована БД): Flyway створює таблиці при першому старті
+       │
+ Resend HTTP API: листи (SMTP на Render заблоковано)
 ```
 
-`CommentService.delete(long bookId, long commentId, Instant createdAt)` (core):
+- **Код:** GitHub, гілки `predeploy` (розробка) і `deploy` (лише перевірений код).
+- **Застосунок:** Render Web Service, Docker-контейнер з `Dockerfile`.
+- **База даних:** Render PostgreSQL (Managed).
+- **Підключення до БД:** через змінні середовища; у коді й Git паролів немає.
 
-| Перевірка | Виняток | HTTP |
+## Що змінилося порівняно з лаб. 10
+
+| Що | Де |
+|---|---|
+| Драйвер PostgreSQL і `flyway-database-postgresql` | `persistence/pom.xml` |
+| `spring.datasource.*` зі змінних середовища (локально – H2, на сервері – PostgreSQL) | `application.yaml` |
+| `ddl-auto: validate`, `server.port: ${PORT:8080}`, `forward-headers-strategy` | `application.yaml` |
+| Профіль `prod`: без SQL у логах, кеш шаблонів, без H2 Console | `application-prod.yaml` |
+| Actuator: `/actuator/health`, `/actuator/info` (відкриті), `/actuator/metrics` (ADMIN) | `web/pom.xml`, `SecurityConfig` |
+| Листи через Resend HTTP API (Mail-fix) | `ResendClient`, `MailService` |
+| URL бази у форматі Render (`postgresql://...`) перетворюється в JDBC автоматично | `DatabaseUrlPostProcessor` |
+| Docker-образ (двоетапний) | `Dockerfile`, `.dockerignore`, `web/Dockerfile` |
+| CI/CD | `.github/workflows/ci.yml` |
+
+Міграції V1–V3 не змінювалися: ті самі скрипти працюють на H2 і PostgreSQL.
+
+## Змінні середовища
+
+| Змінна | Значення на Render | Обовʼязкова |
 |---|---|---|
-| `bookId <= 0` або `commentId <= 0` | `InvalidCommentDeleteException` | 400 |
-| `createdAt == null` | `InvalidCommentDeleteException` | 400 |
-| `createdAt` старший за 24 год | `CommentTooOldException` | 400 |
-| книги немає | `BookNotFoundException` | 404 |
-| відгуку немає | `NotFoundException` | 404 |
-| дата з БД старша за 24 год (клієнт підробив `createdAt`) | `CommentTooOldException` | 400 |
-| видаляє не автор і не ADMIN | `ForbiddenException` | 403 |
-| усе гаразд | `repo.delete(bookId, commentId)` | 302 на `/books/{bookId}` |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://<host>:5432/<database>` з Internal Database URL (або сам Internal URL `postgresql://...`) | так |
+| `SPRING_DATASOURCE_USERNAME` | Username бази | так |
+| `SPRING_DATASOURCE_PASSWORD` | Password бази | так |
+| `APP_BASE_URL` | `https://<імʼя-сервісу>.onrender.com` (для посилань у листах) | так |
+| `RESEND_API_KEY` | ключ з resend.com | для листів |
+| `APP_MAIL_ADMIN` | ваша пошта (та, з якою реєструвалися на Resend) | для листів |
+| `MAIL_FROM` | `Book App <onboarding@resend.dev>` (за замовчуванням) | ні |
+| `APP_SHOW_CONFIRM_LINK` | `true` – показувати посилання підтвердження на сторінці, якщо лист не надіслано | ні |
+| `PORT` | задає сам Render | – |
+| `SPRING_PROFILES_ACTIVE` | `prod` (вже задано в Dockerfile) | – |
 
-Репозиторій викликається лише після всіх перевірок. Перші три перевірки взагалі не звертаються до БД.
-Хто видаляє, сервіс дізнається через порт `CurrentUserPort` (реалізація у web бере користувача зі Spring Security).
+## Розгортання: крок за кроком
 
-## Власні винятки (core, пакет `exception`)
-
-- `InvalidCommentDeleteException extends ValidationException`;
-- `CommentTooOldException extends RuntimeException`;
-- `BookNotFoundException extends NotFoundException` (використовується і в `BookService`);
-- `InvalidCommentException extends ValidationException` – текст відгуку (+20%).
-
-## GlobalApiExceptionHandler (web)
-
-`@RestControllerAdvice(annotations = RestController.class, assignableTypes = CommentsController.class)`
-– діє на REST API і на `CommentsController`. Кожен обробник пише в лог і повертає:
-
-```json
-{"error": "Коментар створено більше ніж 24 години тому і не може бути видалений",
- "status": 400, "path": "/comments/delete", "timestamp": "2026-12-14T20:43:02Z"}
+### 1. Гілки в GitHub
 ```
-
-HTML-сторінки обробляє `ViewExceptionHandler` (+20%): порушення бізнес-правил – redirect на `/error-page`
-з повідомленням у flash-атрибутах; 404/403/500 – сторінка помилки з відповідним статусом.
-
-## AOP (web, пакет `aop`)
-
-| Аспект | Поінткат | Що пише в лог |
-|---|---|---|
-| `CommentServiceLoggingAspect` | `execution(* sumdu.edu.ua.core.service.CommentService.delete(..))` | параметри, час, помилку (виняток не ковтає) |
-| `ServiceTimingAspect` (+20%) | `execution(* sumdu.edu.ua.core.service..*(..))` | час кожного методу сервісів (DEBUG), повільні > 200 мс – WARN |
-
+git checkout -b predeploy
+git add .
+git commit -m "Final lab: Docker, PostgreSQL, Actuator, CI for Render"
+git push -u origin predeploy
+git push origin predeploy:deploy
 ```
-INFO  CommentServiceLoggingAspect - Calling CommentService.delete(bookId=2, commentId=7)
-INFO  CommentServiceLoggingAspect - CommentService.delete(bookId=2, commentId=7) finished in 28 ms
-DEBUG ServiceTimingAspect - CommentService.delete took 35 ms
-WARN  CommentServiceLoggingAspect - CommentService.delete(bookId=0, commentId=-5) failed in 0 ms: Некоректний ідентифікатор книги або коментаря
-INFO  GlobalApiExceptionHandler - Invalid comment delete request: Некоректний ідентифікатор книги або коментаря
-```
+Гілка `deploy` створюється один раз; далі її оновлює GitHub Actions.
+Перевірка: вкладка **Actions** у репозиторії → workflow «Java CI with Maven» зелений.
 
-## Додатковий метод з валідацією (+20%)
+### 2. PostgreSQL на Render
+1. https://dashboard.render.com → **New** → **Postgres**.
+2. Name `mpf-labs-db`, Database `mpf_labs`, User `mpf_user`, Region – наприклад **Frankfurt (EU Central)**,
+   PostgreSQL Version 16 (якщо є; інакше залишити за замовчуванням), Plan **Free** → **Create Database**.
+3. На сторінці бази → **Connect** → **Internal** → скопіювати **Internal Database URL**:
+   `postgresql://mpf_user:ПАРОЛЬ@dpg-xxxxxxxx-a/mpf_labs`.
+4. Перетворити в JDBC: `jdbc:postgresql://dpg-xxxxxxxx-a:5432/mpf_labs`
+   (замінити `postgresql://` на `jdbc:postgresql://`, прибрати `mpf_user:ПАРОЛЬ@`, додати `:5432`).
 
-`CommentService.validateText` (викликається з `add`): від 2 до 1000 символів, без заборонених слів
-(`казино`, `casino`, `кредит онлайн`, `viagra`) – інакше `InvalidCommentException`, повідомлення біля поля форми.
+### 3. Resend (листи, необовʼязково)
+1. https://resend.com → Sign up → **API Keys** → **Create API Key** (Sending access) → скопіювати ключ `re_...`
+   (його показують лише один раз).
+2. На безкоштовному тарифі листи йдуть лише на пошту, з якою ви зареєструвалися в Resend.
 
-## Тести
+### 4. Web Service на Render
+1. **New** → **Web Service** → **Git Provider: GitHub** → репозиторій `guestbook`.
+2. Branch **deploy**, Language/Runtime **Docker**, Region – **той самий, що в бази**,
+   Dockerfile Path `./Dockerfile`, Instance Type **Free**.
+3. **Environment Variables** – додати змінні з таблиці вище.
+4. **Advanced** → Health Check Path `/actuator/health`.
+5. **Deploy Web Service**. Перша збірка триває 5–10 хвилин.
 
-| Тест | Тип | Що перевіряє |
-|---|---|---|
-| `CommentServiceTest` (core) | JUnit 5 + Mockito | некоректні id і `createdAt == null` → `InvalidCommentDeleteException` + `verifyNoInteractions(repo)`; старий відгук → `CommentTooOldException`; валідні дані → `verify(repo).delete(10, 20)`; підроблена дата, чужий відгук, ADMIN, гість; перевірка тексту (+20%) |
-| `CommentDeleteExceptionIT` (web) | `@SpringBootTest` + MockMvc + `@MockBean CommentService` | винятки сервісу → 400/404 + `$.error`; успіх → redirect |
-| `CommentDeleteFlowTest` (web) | MockMvc зі справжнім сервісом і БД | увесь ланцюжок, записи аспектів у лозі (OutputCaptureExtension), redirect на `/error-page` |
-| інші | | функціонал лаб. 1–9 |
+### 5. Перевірка
+- **Logs**: `Successfully applied 3 migrations to schema "public"`, `Started AppInit`, без ERROR.
+- `https://<імʼя>.onrender.com/actuator/health` → `{"status":"UP"}`.
+- `https://<імʼя>.onrender.com/` → форма входу; увійти `admin` / `admin123` або зареєструватися.
+- Дані в хмарній базі: на сторінці бази → **Connect** → **External** → команда **PSQL Command**, або DBeaver з External URL.
+
+Безкоштовний сервіс «засинає» після 15 хвилин без запитів: перше відкриття після паузи триває до хвилини.
+Безкоштовна база на Render діє 30 днів.
+
+## Локальний запуск
 
 ```bash
-mvn clean install     # 110 тестів (Surefire, *Test) + 5 інтеграційних (Failsafe, *IT)
+mvn clean install                 # 122 тести на H2
+mvn -pl web spring-boot:run       # H2, http://localhost:8080
 ```
 
-Mockito на JDK 24+: у `pom.xml` для Surefire і Failsafe додано `-Dnet.bytebuddy.experimental=true -XX:+EnableDynamicAgentLoading`.
+З локальною PostgreSQL (якщо встановлена):
+```
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/mpf_labs
+SPRING_DATASOURCE_USERNAME=mpf_user
+SPRING_DATASOURCE_PASSWORD=mpf_pass
+```
 
-## Перевірка вручну (Postman або requests.http)
+## Користувачі з міграцій
 
-Authorization → Basic Auth `dmytro` / `user123`, метод POST:
+| Логін | Пароль | Роль |
+|---|---|---|
+| admin | admin123 | ADMIN |
+| dmytro | user123 | USER |
+| olena | user123 | USER |
 
-| Запит | Відповідь |
-|---|---|
-| `/comments/delete?bookId=0&commentId=-5&createdAt=2026-12-14T10:00:00Z` | 400 `Некоректний ідентифікатор книги або коментаря` |
-| `/comments/delete?bookId=1&commentId=1&createdAt=2026-11-02T16:20:00Z` | 400 `Коментар створено більше ніж 24 години тому …` |
-| `/comments/delete?bookId=1&commentId=1` | 400 `Не вказано дату створення коментаря` |
-| `/comments/delete?bookId=999&commentId=1&createdAt=…` | 404 `Книгу з id=999 не знайдено` |
+## Перевірено
 
-Успішне видалення: увійти як `dmytro`, додати відгук на сторінці книги і натиснути «Видалити».
-
-## Версії
-
-| Інструмент | Версія |
-|---|---|
-| JDK | 27 (код компілюється з `release` = 21) |
-| Spring Boot | 3.3.4 (Spring AOP + AspectJ weaver) |
-| JUnit | 5.10 |
-| Mockito | 5.11 |
+- усі 122 тести проходять і на H2, і на PostgreSQL 16 (як у GitHub Actions);
+- запуск з профілем `prod` на PostgreSQL 16: Flyway застосував V1–V3, Hibernate `validate` без помилок,
+  `/actuator/health` → `UP`, реєстрація, вхід, відгуки, ролі; дані видно в таблицях PostgreSQL;
+- кроки `Dockerfile` (`dependency:go-offline`, `package`) виконано з порожнім кешем Maven.

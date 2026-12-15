@@ -46,6 +46,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-freemarker</artifactId>
     </dependency>
+    <!-- Actuator: /actuator/health, /actuator/info, /actuator/metrics (комплексна лабораторна) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
     <!-- AOP: аспекти логування і вимірювання часу сервісів (лаб. 10) -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

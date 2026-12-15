@@ -1,0 +1,86 @@
+# GitHub Actions (комплексна лабораторна робота).
+# Кожен push у гілку predeploy:
+#   1) build  – піднімає тестову PostgreSQL, запускає всі тести (mvn verify) і зберігає JAR як артефакт;
+#   2) promote-to-deploy – лише якщо build успішний, переносить ці зміни в гілку deploy.
+# Render слідкує за гілкою deploy, тому на сервер потрапляє лише код, що пройшов тести.
+name: Java CI with Maven
+
+on:
+  push:
+    branches: [ "predeploy" ]
+  pull_request:
+    branches: [ "predeploy" ]
+  # можна запустити вручну: вкладка Actions -> Java CI with Maven -> Run workflow
+  workflow_dispatch:
+
+permissions:
+  contents: write   # потрібен job promote-to-deploy, щоб зробити push у гілку deploy
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    # тестова база для CI: тести застосунку проходять на справжній PostgreSQL, як на Render
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mpf_labs
+          POSTGRES_USER: mpf_user
+          POSTGRES_PASSWORD: mpf_pass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U mpf_user -d mpf_labs"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/mpf_labs
+      SPRING_DATASOURCE_USERNAME: mpf_user
+      SPRING_DATASOURCE_PASSWORD: mpf_pass
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      # verify = компіляція + юніт-тести (Surefire) + пакування + інтеграційні тести *IT (Failsafe)
+      - name: Build & Test with Maven
+        run: mvn -B clean verify --file pom.xml
+
+      - name: Upload web JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-jar
+          path: web/target/web-*.jar
+          retention-days: 7
+
+  promote-to-deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # лише для push (не для pull request) і лише якщо build пройшов
+    if: github.event_name == 'push' && needs.build.result == 'success'
+    steps:
+      - name: Checkout repo with all branches
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure Git user
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      # fast-forward: deploy стає точно таким, як predeploy, без додаткових merge-комітів
+      - name: Merge predeploy -> deploy (fast-forward only)
+        run: |
+          git checkout deploy
+          git merge --ff-only origin/predeploy
+          git push origin deploy

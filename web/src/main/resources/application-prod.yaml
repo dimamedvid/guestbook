@@ -1,0 +1,22 @@
+# Профіль prod: вмикається змінною SPRING_PROFILES_ACTIVE=prod (на Render).
+# Доповнює application.yaml: менше логів, кеш шаблонів, без H2 Console.
+
+spring:
+  thymeleaf:
+    cache: true
+  jpa:
+    # SQL у лог не пишемо (на сервері це зайвий шум і повільніше)
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+  h2:
+    console:
+      enabled: false
+
+logging:
+  level:
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: WARN
+    # час кожного виклику сервісу (DEBUG) на сервері не потрібен, лишаються лише повільні виклики (WARN)
+    sumdu.edu.ua.web.aop.ServiceTimingAspect: INFO

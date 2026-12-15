@@ -1,3 +1,20 @@
+### Комплексна лабораторна: ті самі запити працюють і на Render – замініть http://localhost:8080
+### на адресу сервісу (https://<імʼя>.onrender.com).
+
+### Actuator: стан сервісу (відкрито) -> {"status":"UP"}
+GET http://localhost:8080/actuator/health
+
+### Actuator: інформація про застосунок (відкрито)
+GET http://localhost:8080/actuator/info
+
+### Actuator: метрика HTTP-запитів (лише ADMIN)
+GET http://localhost:8080/actuator/metrics/http.server.requests
+Authorization: Basic admin admin123
+
+### Actuator: пул зʼєднань з БД (лише ADMIN)
+GET http://localhost:8080/actuator/metrics/hikaricp.connections.active
+Authorization: Basic admin admin123
+
 ### Лабораторна 10: винятки, AOP і тестування (запити з лаб. 9 нижче теж працюють).
 ### HTML-сторінки відкривайте в браузері (потрібен вхід через /login).
 ### REST API захищене HTTP Basic: без логіна – 401, з роллю USER на зміну даних – 403.

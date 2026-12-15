@@ -18,7 +18,11 @@ import sumdu.edu.ua.core.domain.Comment;
 import sumdu.edu.ua.core.domain.User;
 
 /**
- * Формує HTML-лист через FreeMarker і надсилає його через SMTP (JavaMailSender).
+ * Формує HTML-лист через FreeMarker і надсилає його.
+ * Спосіб надсилання (комплексна лабораторна, Mail-fix):
+ *   1) Resend HTTP API – якщо задано RESEND_API_KEY (на Render SMTP-порти заблоковані);
+ *   2) SMTP через JavaMailSender – якщо задано MAIL_USERNAME/MAIL_PASSWORD (локально, Gmail);
+ *   3) інакше лист не надсилається (NOT_CONFIGURED), а застосунок працює далі.
  *
  * Помилка пошти не повинна ламати додавання книги: книга вже збережена,
  * тому sendNewBookEmail не кидає виняток, а повертає результат і пише його в лог.
@@ -36,13 +40,15 @@ public class MailService {
   public enum Result { SENT, NOT_CONFIGURED, FAILED }
 
   private final JavaMailSender mailSender;
+  private final ResendClient resend;
   private final EmailTemplateProcessor templates;
   private final AppMailProperties props;
   private final String from;
 
-  public MailService(JavaMailSender mailSender, EmailTemplateProcessor templates,
+  public MailService(JavaMailSender mailSender, ResendClient resend, EmailTemplateProcessor templates,
                      AppMailProperties props, @Value("${spring.mail.username:}") String from) {
     this.mailSender = mailSender;
+    this.resend = resend;
     this.templates = templates;
     this.props = props;
     this.from = from;
@@ -66,8 +72,8 @@ public class MailService {
 
   @PreAuthorize("hasRole('ADMIN')")
   public Result sendNewBookEmail(Book book) {
-    if (isBlank(from) || isBlank(props.to())) {
-      log.warn("Email not sent: SMTP is not configured (set MAIL_USERNAME and MAIL_PASSWORD)");
+    if (!configured() || isBlank(props.to())) {
+      log.warn("Email not sent: mail is not configured (set RESEND_API_KEY and APP_MAIL_ADMIN, or MAIL_USERNAME and MAIL_PASSWORD)");
       return Result.NOT_CONFIGURED;
     }
     try {
@@ -87,8 +93,8 @@ public class MailService {
 
   /** Лист з посиланням для підтвердження акаунта (email-підтвердження, лаб. 9). */
   public Result sendVerificationEmail(User user, String code) {
-    if (isBlank(from)) {
-      log.warn("Confirmation email for '{}' not sent: SMTP is not configured", user.getUsername());
+    if (!configured()) {
+      log.warn("Confirmation email for '{}' not sent: mail is not configured", user.getUsername());
       return Result.NOT_CONFIGURED;
     }
     try {
@@ -105,7 +111,24 @@ public class MailService {
     }
   }
 
+  /** Чи налаштовано хоча б один спосіб надсилання. */
+  public boolean configured() {
+    return props.resend().configured() || !isBlank(from);
+  }
+
+  /** Назва способу надсилання для логів і StartupReport. */
+  public String transport() {
+    if (props.resend().configured()) {
+      return "Resend HTTP API";
+    }
+    return isBlank(from) ? "none" : "SMTP " + from;
+  }
+
   public void sendHtml(String to, String subject, String html) throws Exception {
+    if (props.resend().configured()) {
+      resend.send(props.resend().apiKey(), props.resend().from(), to, subject, html);
+      return;
+    }
     MimeMessage message = mailSender.createMimeMessage();
     MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, "UTF-8");
     helper.setTo(to);

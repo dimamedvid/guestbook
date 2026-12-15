@@ -30,10 +30,17 @@
       <artifactId>spring-boot-starter-data-jpa</artifactId>
     </dependency>
 
-    <!-- драйвер H2 потрібен лише під час роботи: у коді немає жодного класу java.sql -->
+    <!-- драйвери БД потрібні лише під час роботи: у коді немає жодного класу java.sql.
+         H2 – локально і в тестах, PostgreSQL – на сервері; Spring Boot вибирає драйвер за URL -->
     <dependency>
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <!-- драйвер PostgreSQL: керована БД на Render (комплексна лабораторна) -->
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
     </dependency>
 
@@ -41,6 +48,11 @@
     <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-core</artifactId>
+    </dependency>
+    <!-- Flyway 10 підтримує PostgreSQL окремим модулем -->
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
     </dependency>
 
     <!-- @DataJpaTest: тести репозиторіїв на H2 у памʼяті -->

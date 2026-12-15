@@ -75,6 +75,9 @@ public class SecurityConfig {
             .requestMatchers("/css/**", "/js/**", "/images/**", "/img/**", "/favicon.ico").permitAll()
             .requestMatchers("/login", "/register", "/confirm").permitAll()
             .requestMatchers("/403", "/404", "/error", "/error-page").permitAll()
+            // Actuator: стан і інформація відкриті (health-check Render), метрики – лише ADMIN
+            .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+            .requestMatchers("/actuator/**").hasRole(ADMIN)
             // адміністрування
             .requestMatchers("/h2-console/**", "/mail/**").hasRole(ADMIN)
             .requestMatchers(HttpMethod.GET, "/books/add", "/books/*/edit").hasRole(ADMIN)

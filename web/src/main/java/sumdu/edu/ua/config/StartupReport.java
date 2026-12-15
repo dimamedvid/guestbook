@@ -26,18 +26,30 @@ public class StartupReport implements ApplicationRunner {
   private final ApplicationContext context;
   private final String appName;
   private final int port;
+  private final String dbUrl;
+  private final String baseUrl;
+  private final String[] profiles;
 
   public StartupReport(ApplicationContext context,
                        @Value("${spring.application.name}") String appName,
-                       @Value("${server.port}") int port) {
+                       @Value("${server.port}") int port,
+                       @Value("${spring.datasource.url}") String dbUrl,
+                       @Value("${app.mail.base-url}") String baseUrl) {
     this.context = context;
     this.appName = appName;
     this.port = port;
+    this.dbUrl = dbUrl;
+    this.baseUrl = baseUrl;
+    this.profiles = context.getEnvironment().getActiveProfiles();
   }
 
   @Override
   public void run(ApplicationArguments args) {
-    log.info("Application '{}' started at http://localhost:{}/books", appName, port);
+    log.info("Application '{}' started on port {}, public URL {}/books", appName, port, baseUrl);
+    // логін і пароль БД у лог не пишемо: лише URL без облікових даних
+    log.info("Profiles: {}, database: {}", profiles.length == 0 ? "[default]" : Arrays.toString(profiles),
+        dbUrl.replaceAll("//[^/@]*@", "//***@"));
+    log.info("Mail transport: {}", context.getBean(sumdu.edu.ua.web.mail.MailService.class).transport());
 
     var dispatcher = context.getBean(DispatcherServletRegistrationBean.class);
     log.info("DispatcherServlet registered automatically at '{}'", dispatcher.getPath());
